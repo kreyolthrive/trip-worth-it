@@ -56,7 +56,7 @@ export type MiamiBusiness = BusinessGeography & {
   href: string; sourceUrl: string; address?: string; phone?: string;
   imageUrl?: string; hoverImageUrl?: string; logoUrl?: string;
   imageAlt?: string; offer?: string; cta: string;
-  pilotStatus: "participating" | "unclaimed";
+  pilotStatus: "participating" | "unclaimed" | "sponsored";
   /** A rider destination can be valuable without being a suitable merchant recruitment target. */
   directoryRole?: "landmark" | "local";
 };
@@ -137,4 +137,11 @@ export function isEligibleForPilotPublication(business: MiamiBusiness) {
   return business.serviceReach !== "statewide" &&
     business.serviceCounties.length > 0 &&
     business.serviceCounties.every((county) => PILOT_COUNTIES.includes(county));
+}
+
+/** Public status is explicit; sponsorship must never be inferred from appearance. */
+export function getPublicListingStatus(business: Pick<MiamiBusiness, "pilotStatus">) {
+  if (business.pilotStatus === "participating") return "Pilot participant";
+  if (business.pilotStatus === "sponsored") return "Sponsored placement";
+  return "Independent listing · not a pilot partner";
 }

@@ -545,18 +545,9 @@ function ListingCard({
         ) : null}
 
         <div className="mt-auto grid gap-2 pt-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-        <TrackingLink
-          href={listing.href}
-          event="listing_business_cta"
-          category={section.title}
-          business={listing.name}
-          businessSlug={listing.slug}
-          businessName={listing.name}
-          action={listing.slug === "the-compere-touch" ? getBusinessActionType(listing.href, listing.cta) : undefined}
-          className="btn-press inline-flex min-h-10 w-full items-center justify-center rounded-full bg-slate-950 px-4 text-sm font-black text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2"
-        >
+        <TrackedOutboundLink businessSlug={listing.slug} className="btn-press inline-flex min-h-10 w-full items-center justify-center rounded-full bg-slate-950 px-4 text-sm font-black text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2">
           {listing.cta}
-        </TrackingLink>
+        </TrackedOutboundLink>
 
         {listing.slug === "the-compere-touch" ? <a
           href="#request-info"

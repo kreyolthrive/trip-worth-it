@@ -21,10 +21,9 @@ describe("durable telemetry ingestion contract", () => {
   beforeEach(() => { vi.resetAllMocks(); });
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-  it("returns an error rather than claim success for file-only persistence", async () => {
-    vi.mocked(storage.appendLocalDiscoveryEvent).mockResolvedValue({
-      entry: rawEvent as never, mode: "json_file" as const,
-    });
+  it("returns an error rather than claim success when durable persistence fails", async () => {
+    vi.mocked(storage.appendLocalDiscoveryEvent).mockRejectedValue(new Error("Supabase unavailable"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const response = await postLocalDiscoveryEvent(new Request("https://pilot.example/api/local-discovery/events", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rawEvent),
     }));

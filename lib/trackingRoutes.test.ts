@@ -3,10 +3,10 @@ import { POST as postLocalDiscoveryEvent } from "../app/api/local-discovery/even
 import { POST as postPilotEvent } from "../app/api/pilot-events/route";
 import * as storage from "./localDiscovery";
 
-vi.mock("./localDiscovery", async importOriginal => {
-  const source = await importOriginal<typeof import("./localDiscovery")>();
-  return { ...source, appendLocalDiscoveryEvent: vi.fn() };
-});
+vi.mock("./localDiscovery", () => ({
+  normalizeLocalDiscoveryEvent: (value: unknown) => value,
+  appendLocalDiscoveryEvent: vi.fn(),
+}));
 
 const rawEvent = {
   event_type: "scan",

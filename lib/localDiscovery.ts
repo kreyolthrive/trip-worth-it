@@ -235,7 +235,7 @@ export async function appendLocalDiscoveryEvent(event: LocalDiscoveryEvent) {
       created_at: event.created_at,
     },
   ]);
-  if (!inserted?.id) {
+  if (!inserted || !("id" in inserted) || typeof inserted.id !== "string") {
     throw new Error("Durable event write was not confirmed.");
   }
   return {

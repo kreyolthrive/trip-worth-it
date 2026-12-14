@@ -12,7 +12,7 @@ describe("sale checkout protection contracts",()=>{
   expect(reservation).toContain("sale_commission_approved boolean not null default false");
   expect(reservation).toContain("v_merchant.sale_commission_approved is distinct from true");
   expect(reservation).toContain("v_merchant.agreement_accepted_at is null");
-  expect(reservation).toContain("v_offer.is_active");
+  expect(reservation).toContain("is_active=true and approved_at is not null");
  });
  it("deduplicates customer checkout and makes provider session identity immutable",()=>{
   expect(reservation).toContain("unique(referral_id,offer_id)");

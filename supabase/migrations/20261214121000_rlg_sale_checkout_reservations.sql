@@ -39,7 +39,7 @@ create or replace function public.rlg_reserve_sale_checkout(p_referral_token uui
 returns table(transaction_id uuid,business_name text,description text,amount_cents bigint,currency text,commission_bps integer,agreement_version text,agreement_accepted_at timestamptz,connected_account_id text,checkout_key text,existing_session_id text)
 language plpgsql security definer set search_path=public as $$
 declare v_ref public.rlg_referrals%rowtype;v_offer public.rlg_sale_offers%rowtype;v_merchant public.rlg_merchant_accounts%rowtype;v_business public.rlg_businesses%rowtype;
-v_account public.rlg_driver_accounts%rowtype;v_driver_reward bigint:=0;v_reward_bps integer;v_commission bigint;v_tx uuid;v_checkout text;
+v_account public.rlg_driver_accounts%rowtype;v_rule public.rlg_ambassador_campaign_rules%rowtype;v_driver_reward bigint:=0;v_reward_bps integer;v_commission bigint;v_tx uuid;v_checkout text;
 begin
  select * into v_ref from public.rlg_referrals where attribution_token=p_referral_token for update;
  if not found or v_ref.status not in ('engaged','qualified','booking_started','checkout_started') or
@@ -55,8 +55,28 @@ begin
  select * into v_business from public.rlg_businesses where id=v_ref.business_id and is_active=true;
  if not found then raise exception 'Inactive business';end if;
  v_commission:=(v_offer.amount_cents*v_merchant.commission_bps+5000)/10000;
- -- Rewards are not earned when reserving checkout. Never promise payment for a scan.
+ -- Snapshot only explicitly approved campaign rewards; no reward is earned until verified payment.
  v_reward_bps:=null;
+ if v_ref.driver_id is not null then
+   select * into v_account from public.rlg_driver_accounts where driver_id=v_ref.driver_id
+    and is_active=true and ambassador_reward_approved=true;
+   if found and exists(select 1 from public.rlg_ambassador_enrollments e
+      where e.driver_id=v_ref.driver_id and e.status='approved') then
+     select * into v_rule from public.rlg_ambassador_campaign_rules
+      where campaign_code=v_ref.campaign and eligibility_event='paid_transaction'
+      and is_approved=true and active_from <= now()
+      and (active_until is null or active_until>now());
+     if found then
+       if v_rule.reward_type='commission_share' then
+         v_driver_reward:=(v_commission*v_rule.reward_bps+5000)/10000;
+         v_reward_bps:=v_rule.reward_bps;
+       elsif v_rule.reward_type='fixed' then
+         v_driver_reward:=v_rule.reward_cents;
+       end if;
+       if v_driver_reward>v_commission then raise exception 'Reward exceeds approved platform commission'; end if;
+     end if;
+   end if;
+ end if;
  select r.id, s.stripe_checkout_session_id into v_tx,v_checkout
  from public.rlg_sale_checkout_reservations s join public.rlg_transactions r on r.id=s.transaction_id
  where s.referral_id=v_ref.id and s.offer_id=v_offer.id;
@@ -65,7 +85,7 @@ begin
   gross_amount_cents,commission_bps_snapshot,rlg_commission_cents,driver_reward_bps_snapshot,driver_reward_cents,status,metadata)
   values(v_ref.id,v_ref.business_id,v_ref.driver_id,'sale_checkout:'||v_ref.id||':'||v_offer.id,'stripe','transaction_percentage','usd',
    v_offer.amount_cents,v_merchant.commission_bps,v_commission,v_reward_bps,v_driver_reward,'initiated',
-   jsonb_build_object('offer_id',v_offer.id,'agreement_version',v_merchant.agreement_version,'checkout_model','destination_charge'))
+   jsonb_build_object('offer_id',v_offer.id,'agreement_version',v_merchant.agreement_version,'checkout_model','destination_charge','reward_campaign',case when v_driver_reward>0 then v_ref.campaign else null end))
   returning id into v_tx;
   insert into public.rlg_sale_checkout_reservations(transaction_id,referral_id,offer_id,checkout_key)
   values(v_tx,v_ref.id,v_offer.id,'rlg:checkout:'||v_tx);

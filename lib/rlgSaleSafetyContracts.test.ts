@@ -28,7 +28,7 @@ describe("sale checkout protection contracts",()=>{
   expect(settlement).toContain("sale:reward:");
  });
  it("does not pay driver rewards on a scan or unapproved claim",()=>{
-  expect(reservation).toContain("Rewards are not earned when reserving checkout");
+  expect(reservation).toContain("no reward is earned until verified payment");
   expect(gate).toContain("c.status='approved'");
   expect(gate).toContain("tx.refunded_amount_cents=0");
   expect(gate).toContain("a.ambassador_reward_approved=true");

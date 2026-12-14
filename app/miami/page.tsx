@@ -43,6 +43,10 @@ type BusinessListing = BusinessMedia & {
   category?: string;
   description: string;
   address?: string;
+  city?: string;
+  county?: string;
+  serviceReach?: string;
+  serviceCounties?: string[];
   phone?: string;
   offer?: string;
   cta: string;
@@ -514,7 +518,10 @@ function ListingCard({
   return (
     <article
       data-discovery-card
-      data-discovery-search={`${listing.name} ${listing.category ?? section.title} ${listing.description} ${listing.address ?? ""} ${listing.offer ?? ""}`}
+      data-discovery-search={`${listing.name} ${listing.category ?? section.title} ${listing.description} ${listing.address ?? ""} ${listing.city ?? ""} ${listing.county ?? ""} ${listing.serviceCounties?.join(" ") ?? ""} ${listing.offer ?? ""}`}
+      data-county-miami-dade={listing.serviceCounties?.includes("Miami-Dade") ? "true" : "false"}
+      data-county-broward={listing.serviceCounties?.includes("Broward") ? "true" : "false"}
+      data-service-reach={listing.serviceReach ?? "local"}
       className="group flex h-full flex-col overflow-hidden rounded-[2rem] border border-slate-200 bg-white p-3 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.72)] transition duration-500 hover:-translate-y-1 hover:shadow-[0_32px_82px_-42px_rgba(6,182,212,0.28)] sm:p-4"
     >
       <BusinessMediaPanel business={listing} compact />
@@ -536,6 +543,7 @@ function ListingCard({
           {listing.description}
         </p>
         {listing.address ? <p className="mt-2 text-xs leading-5 text-slate-600">{listing.address}</p> : null}
+        {listing.county ? <p className="mt-2 text-xs font-bold text-cyan-900">{listing.city} · {listing.county} County · {listing.serviceReach === "countywide" ? `Serves ${listing.serviceCounties?.join(" and ")}` : "Local location"}</p> : null}
         {listing.slug !== "the-compere-touch" ? <p className="mt-2 text-xs font-semibold text-slate-500">Independent public listing · not a pilot partner</p> : null}
 
         {listing.offer ? (
@@ -654,7 +662,7 @@ export default function MiamiPage() {
               </h1>
 
               <p className="mt-3 max-w-2xl text-sm font-medium leading-6 text-white/85 drop-shadow-lg sm:mt-5 sm:text-xl sm:leading-7">
-                Discover real businesses across Miami-Dade and Broward. Independent listings are not pilot partners; special offers require approval.
+                Discover real businesses and regional service providers across Miami-Dade and Broward. Independent listings are not pilot partners; special offers require approval.
               </p>
 
             </div>
@@ -730,8 +738,8 @@ export default function MiamiPage() {
           </h2>
 
           <p className="mt-3 text-sm leading-6 text-teal-50/90">
-            Find quick food, useful services, attractions, and local help while you
-            move around the city.
+            Find nearby food and attractions, plus specialized services that reach
+            across Miami-Dade and Broward.
           </p>
 
           <div className="mt-5 flex flex-wrap gap-2">

@@ -90,7 +90,7 @@ begin
  then raise exception 'Stripe event replay identity mismatch';end if;
  if v_event.processing_status<>'received' then return 'replayed';end if;
  if p_event_type='payment_intent.succeeded' then
-  if v_tx.status not in ('initiated','pending','paid','partially_refunded','refunded','disputed')
+  if v_tx.status not in ('initiated','pending','failed','paid','partially_refunded','refunded','disputed')
   then raise exception 'Cannot settle cancelled or failed transaction';end if;
   update public.rlg_transactions set
    stripe_payment_intent_id=coalesce(stripe_payment_intent_id,p_payment_intent_id),
@@ -133,7 +133,10 @@ begin
   end if;
  elsif p_event_type='charge.refunded' then
   if v_tx.paid_at is null then raise exception 'Refund without verified paid transaction';end if;
-  if p_cumulative_refunded_cents < v_tx.refunded_amount_cents then raise exception 'Stale refund amount';end if;
+  if p_cumulative_refunded_cents < v_tx.refunded_amount_cents then
+   update public.rlg_sale_webhook_events set processing_status='ignored',decision='stale_refund' where stripe_event_id=p_event_id;
+   return 'ignored_stale_refund';
+  end if;
   v_commission_target=(v_tx.rlg_commission_cents*p_cumulative_refunded_cents+v_tx.gross_amount_cents/2)/v_tx.gross_amount_cents;
   v_reward_target=(v_tx.driver_reward_cents*p_cumulative_refunded_cents+v_tx.gross_amount_cents/2)/v_tx.gross_amount_cents;
   select coalesce(-sum(amount_cents),0) into v_reversed_commission from public.rlg_commission_ledger

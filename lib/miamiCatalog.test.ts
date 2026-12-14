@@ -4,9 +4,9 @@ describe("Miami business publication safeguards", () => {
   it("has only uniquely identified official-source listings", () => {
     expect(new Set(miamiPublicCatalog.map(b => b.slug)).size).toBe(miamiPublicCatalog.length);
     for (const business of miamiPublicCatalog) {
-      expect(b.href).toMatch(/^https:\/\//);
-      expect(b.sourceUrl).toMatch(/^https:\/\//);
-      expect(b.name.length).toBeGreaterThan(2);
+      expect(business.href).toMatch(/^https:\/\//);
+      expect(business.sourceUrl).toMatch(/^https:\/\//);
+      expect(business.name.length).toBeGreaterThan(2);
     }
   });
   it("never fabricates partner status or promotion on outreach candidates", () => {

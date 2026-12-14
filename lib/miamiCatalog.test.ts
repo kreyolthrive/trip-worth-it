@@ -20,7 +20,6 @@ describe("Miami business publication safeguards", () => {
     expect(getPilotProspectCandidates().every(b => b.directoryRole !== "landmark" && b.pilotStatus === "unclaimed")).toBe(true);
     expect(miamiPublicCatalog).toHaveLength(27);
     expect(getMiamiCatalogSections().some(section => section.id === "shopping-local-finds")).toBe(true);
-    expect(miamiPublicCatalog).toHaveLength(27);
     const landmarks = miamiPublicCatalog.filter(b => b.directoryRole === "landmark");
     expect(landmarks).toHaveLength(5);
     for (const slug of ["vizcaya-museum-gardens", "perez-art-museum-miami"]) {

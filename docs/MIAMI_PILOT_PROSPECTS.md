@@ -13,7 +13,7 @@
 | Ball & Chain | Food / music | 1513 SW 8th St, Miami FL 33135 | https://ballandchainmiami.com/ | Unclaimed |
 | Panther Coffee Coconut Grove | Coffee | 3407 Main Hwy, Miami FL 33133 | https://panthercoffee.com/pages/retail-store-locations | Unclaimed |
 | Wynwood Walls | Attractions | 2516 NW 2nd Ave, Miami FL 33127 | https://thewynwoodwalls.com/info | Unclaimed |
-| HistoryMiami Museum | Attractions | 101 W Flagler St, Miami FL 33130 | https://historymiami.org/ | Unclaimed |
+| Museum of Miami | Attractions | 101 W Flagler St, Miami FL 33130 | https://museumofmiami.org/ | Unclaimed |
 
 ## Outreach steps
 1. Reconfirm official website, location, status and owner/manager contact immediately before visiting; public information may change.

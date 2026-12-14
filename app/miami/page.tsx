@@ -83,7 +83,7 @@ const featuredBusinesses: FeaturedBusiness[] = miamiPublicCatalog
   .filter((business) => ["the-compere-touch", "versailles-restaurant", "panther-coffee-wynwood"].includes(business.slug))
   .map((business) => ({
     ...business,
-    offer: business.offer ?? "Independent public listing · not a pilot partner",
+    offer: business.offer ?? "Independent public directory listing — not a pilot partner",
   }));
 const listingSections: ListingSection[] = getMiamiCatalogSections().map((section) => ({
   ...section,
@@ -94,12 +94,14 @@ const leadTargets = listingSections.flatMap((section) =>
     businessSlug: listing.slug, businessName: listing.name, category: section.title,
   }))
 );
-const categories: Category[] = listingSections.map((section) => ({
-  name: section.title, href: `#${section.id}`,
-  description: section.title === "Food & Restaurants" ? "Real restaurants and coffee shops" :
-    section.title === "Care & Recovery" ? "Care and family support" : "Local cultural experiences",
-  accent: "border-cyan-200 bg-cyan-50 text-slate-950",
-}));
+const categories: Category[] = [
+ {name:"Food & Restaurants",href:"#food-restaurants",description:"Restaurants and coffee shops",accent:"border-orange-200 bg-orange-50 text-orange-950"},
+ {name:"Beauty / Barber",href:"/business-pilot",description:"Pilot invitations open",accent:"border-fuchsia-200 bg-fuchsia-50 text-fuchsia-950"},
+ {name:"Auto / Mechanic",href:"/business-pilot",description:"Pilot invitations open",accent:"border-sky-200 bg-sky-50 text-sky-950"},
+ {name:"Tax / Legal",href:"/business-pilot",description:"Pilot invitations open",accent:"border-indigo-200 bg-indigo-50 text-indigo-950"},
+ {name:"Care & Recovery",href:"#care-recovery",description:"Home and family support",accent:"border-rose-200 bg-rose-50 text-rose-950"},
+ {name:"Events / Attractions",href:"#events-attractions",description:"Tourism and culture",accent:"border-emerald-200 bg-emerald-50 text-emerald-950"},
+];
 
 /*
   HERO MEDIA:
@@ -479,7 +481,7 @@ function FeaturedCard({ business }: { business: FeaturedBusiness }) {
             business={business.name}
             businessSlug={business.slug}
             businessName={business.name}
-            action={getBusinessActionType(business.href, business.cta)}
+            action={business.slug === "the-compere-touch" ? getBusinessActionType(business.href, business.cta) : undefined}
             className="btn-press inline-flex min-h-11 w-full items-center justify-center rounded-full bg-slate-950 px-5 text-sm font-black text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2"
           >
             {business.cta}
@@ -554,7 +556,7 @@ function ListingCard({
           business={listing.name}
           businessSlug={listing.slug}
           businessName={listing.name}
-          action={getBusinessActionType(listing.href, listing.cta)}
+          action={listing.slug === "the-compere-touch" ? getBusinessActionType(listing.href, listing.cta) : undefined}
           className="btn-press inline-flex min-h-10 w-full items-center justify-center rounded-full bg-slate-950 px-4 text-sm font-black text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2"
         >
           {listing.cta}
@@ -713,7 +715,7 @@ export default function MiamiPage() {
                 Local picks
               </p>
               <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
-                Featured This Week
+                Miami Places to Explore
               </h2>
             </div>
             <p className="max-w-md text-sm font-medium leading-6 text-slate-500">

@@ -56,6 +56,7 @@ export async function GET(
           page_path: "/miami",
           metadata: {
             source: "server_redirect",
+            environment: process.env.VERCEL_ENV === "production" ? "production" : "preview",
             destination_origin: destination.origin,
             pilot_status: listing.pilotStatus,
             // This is self-reported QR/link context, not a verified driver identity.

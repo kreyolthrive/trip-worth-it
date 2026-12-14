@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { miamiPublicCatalog } from "@/lib/miamiCatalog";
+import { issueOutboundProof } from "@/lib/rlgProof";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +34,8 @@ export async function GET(
   const driverSlug = /^[a-z0-9][a-z0-9-]{0,79}$/i.test(driver) ? driver : "";
   const supabaseUrl = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const proofKey = process.env.RLG_PROOF_SIGNING_KEY;
+  const proof = proofKey && proofKey.length >= 32 ? issueOutboundProof(listing.slug, driverSlug, destination.origin, proofKey) : null;
 
   if (supabaseUrl && key) {
     try {
@@ -57,6 +60,8 @@ export async function GET(
             pilot_status: listing.pilotStatus,
             // This is self-reported QR/link context, not a verified driver identity.
             driver_source_verified: false,
+            // Only events with a valid server MAC are eligible for merchant reports.
+            proof,
           },
         }),
         signal: AbortSignal.timeout(3500),

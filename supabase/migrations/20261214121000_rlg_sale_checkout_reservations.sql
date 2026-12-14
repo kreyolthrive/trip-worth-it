@@ -39,7 +39,7 @@ create or replace function public.rlg_reserve_sale_checkout(p_referral_token uui
 returns table(transaction_id uuid,business_name text,description text,amount_cents bigint,currency text,commission_bps integer,agreement_version text,agreement_accepted_at timestamptz,connected_account_id text,checkout_key text,existing_session_id text)
 language plpgsql security definer set search_path=public as $$
 declare v_ref public.rlg_referrals%rowtype;v_offer public.rlg_sale_offers%rowtype;v_merchant public.rlg_merchant_accounts%rowtype;v_business public.rlg_businesses%rowtype;
-v_account public.rlg_driver_accounts%rowtype;v_rule public.rlg_ambassador_campaign_rules%rowtype;v_driver_reward bigint:=0;v_reward_bps integer;v_commission bigint;v_tx uuid;v_checkout text;
+v_account public.rlg_driver_accounts%rowtype;v_rule public.rlg_ambassador_campaign_rules%rowtype;v_driver_reward bigint:=0;v_reward_bps integer;v_commission bigint;v_tx uuid;v_checkout text;v_saved public.rlg_transactions%rowtype;
 begin
  select * into v_ref from public.rlg_referrals where attribution_token=p_referral_token for update;
  if not found or v_ref.status not in ('engaged','qualified','booking_started','checkout_started') or
@@ -85,12 +85,21 @@ begin
   gross_amount_cents,commission_bps_snapshot,rlg_commission_cents,driver_reward_bps_snapshot,driver_reward_cents,status,metadata)
   values(v_ref.id,v_ref.business_id,v_ref.driver_id,'sale_checkout:'||v_ref.id||':'||v_offer.id,'stripe','transaction_percentage','usd',
    v_offer.amount_cents,v_merchant.commission_bps,v_commission,v_reward_bps,v_driver_reward,'initiated',
-   jsonb_build_object('offer_id',v_offer.id,'agreement_version',v_merchant.agreement_version,'checkout_model','destination_charge','reward_campaign',case when v_driver_reward>0 then v_ref.campaign else null end))
+   jsonb_build_object('offer_id',v_offer.id,'agreement_version',v_merchant.agreement_version,'checkout_model','destination_charge','connected_account_id',v_merchant.stripe_account_id,'agreement_accepted_at',v_merchant.agreement_accepted_at,'reward_campaign',case when v_driver_reward>0 then v_ref.campaign else null end))
   returning id into v_tx;
   insert into public.rlg_sale_checkout_reservations(transaction_id,referral_id,offer_id,checkout_key)
   values(v_tx,v_ref.id,v_offer.id,'rlg:checkout:'||v_tx);
  end if;
- return query select v_tx,v_business.business_name,v_offer.description,v_offer.amount_cents,v_offer.currency,v_merchant.commission_bps,
+ select * into v_saved from public.rlg_transactions where id=v_tx;
+ if v_saved.gross_amount_cents <> v_offer.amount_cents
+  or v_saved.commission_bps_snapshot <> v_merchant.commission_bps
+  or v_saved.rlg_commission_cents <> v_commission
+  or v_saved.driver_reward_cents <> v_driver_reward
+  or v_saved.metadata->>'agreement_version' is distinct from v_merchant.agreement_version
+  or v_saved.metadata->>'connected_account_id' is distinct from v_merchant.stripe_account_id
+  or v_saved.metadata->>'agreement_accepted_at' is distinct from to_jsonb(v_merchant.agreement_accepted_at)#>>'{}'
+ then raise exception 'Checkout economic snapshot changed since reservation'; end if;
+ return query select v_tx,v_business.business_name,v_offer.description,v_saved.gross_amount_cents,v_saved.currency,v_saved.commission_bps_snapshot,
  v_merchant.agreement_version,v_merchant.agreement_accepted_at,v_merchant.stripe_account_id,'rlg:checkout:'||v_tx,v_checkout;
 end $$;
 revoke all on function public.rlg_reserve_sale_checkout(uuid,uuid) from public,anon,authenticated;

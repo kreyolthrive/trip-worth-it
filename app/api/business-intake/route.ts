@@ -127,13 +127,13 @@ export async function POST(request: Request) {
   });
 
   if (!response.ok) {
-    const errorText = await response.text();
+    console.error("[business-intake] database rejected submission", response.status);
 
     return NextResponse.json(
       {
         error:
           "Submission could not be saved. Confirm the Supabase table exists and environment variables are correct.",
-        details: errorText,
+
       },
       { status: 500 }
     );

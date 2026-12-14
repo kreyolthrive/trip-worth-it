@@ -1,3 +1,5 @@
+import { miamiPublicCatalog, getMiamiCatalogSections } from "@/lib/miamiCatalog";
+import MiamiDiscoverySearch from "@/components/MiamiDiscoverySearch";
 import BusinessActionTracker from "@/components/BusinessActionTracker";
 import BusinessMediaGallery from "@/components/BusinessMediaGallery";
 import LocalDiscoveryTracker from "@/components/LocalDiscoveryTracker";
@@ -77,322 +79,27 @@ type ListingSection = {
   href = business website, booking link, phone number, or offer page
 */
 
-const featuredBusinesses: FeaturedBusiness[] = [
-  {
-    slug: "island-bites-restaurant",
-    name: "Island Bites Restaurant",
-    category: "Food & Restaurants",
-    description:
-      "Caribbean plates, quick lunches, and late-afternoon comfort food near the city core.",
-    imageUrl: "/Restaurant-trip-worth-it.png",
-    hoverImageUrl: "/restaurant3trip-worth-it.png",
-    logoUrl: "/Restaurant-trip-worth-it.png",
-    imageAlt: "Caribbean food plate with tropical Miami restaurant atmosphere",
-    offer: "Show this page for 10% off your first order.",
-    cta: "Visit Page",
-    href: "#island-bites",
-    tone: "from-orange-200 via-amber-100 to-cyan-100",
-  },
-  {
-    slug: "quickfix-phone-repair",
-    name: "QuickFix Phone Repair",
-    category: "Local Service",
-    description:
-      "Fast screen repairs, battery swaps, and device help while you are on the move.",
-    imageUrl: "/Phone-Repair-Trip-worth-it.png",
-    logoUrl: "/Phone-Repair-Trip-worth-it.png",
-    imageAlt: "Modern phone repair workspace with tools and disassembled phone",
-    offer: "Same-day diagnostics available.",
-    cta: "Call",
-    href: "tel:+13055550142",
-    tone: "from-sky-200 via-cyan-100 to-slate-100",
-  },
-  {
-    slug: "the-compere-touch",
-    name: "The Compere Touch",
-    category: "Care & Recovery",
-    description:
-      "Concierge care, recovery support, companion care, and personalized help at home.",
-    imageUrl: "/Thecomperetouch-4-trip-worth-it.png",
-    hoverImageUrl: "/Recovery1-trip-worth-it.png",
-    logoUrl: "/compere-touch-concierge-logo.png",
-    imageAlt: "The Compere Touch concierge care and recovery support",
-    offer: "Ask about visitor and post-procedure support.",
-    cta: "Visit Page",
-    href: "https://thecomperetouch.com",
-    tone: "from-rose-200 via-pink-100 to-amber-100",
-  },
-];
-
-const categories: Category[] = [
-  {
-    name: "Food & Restaurants",
-    href: "#food-restaurants",
-    description: "Meals, coffee, quick bites",
-    accent: "border-orange-200 bg-orange-50 text-orange-950",
-  },
-  {
-    name: "Beauty / Barber",
-    href: "#beauty-barber",
-    description: "Grooming and appointments",
-    accent: "border-fuchsia-200 bg-fuchsia-50 text-fuchsia-950",
-  },
-  {
-    name: "Auto / Mechanic",
-    href: "#auto-mechanic",
-    description: "Repairs, detailing, roadside help",
-    accent: "border-sky-200 bg-sky-50 text-sky-950",
-  },
-  {
-    name: "Tax / Legal",
-    href: "#tax-legal",
-    description: "Professional local help",
-    accent: "border-indigo-200 bg-indigo-50 text-indigo-950",
-  },
-  {
-    name: "Care & Recovery",
-    href: "#care-recovery",
-    description: "Home, family, and recovery support",
-    accent: "border-rose-200 bg-rose-50 text-rose-950",
-  },
-  {
-    name: "Events / Attractions",
-    href: "#events-attractions",
-    description: "Things to do nearby",
-    accent: "border-emerald-200 bg-emerald-50 text-emerald-950",
-  },
-];
-
-const listingSections: ListingSection[] = [
-  {
-    id: "food-restaurants",
-    title: "Food & Restaurants",
-    eyebrow: "Eat nearby",
-    listings: [
-      {
-        slug: "island-bites-restaurant",
-        name: "Island Bites Restaurant",
-        category: "Food & Restaurants",
-        description:
-          "Fresh Caribbean bowls, jerk chicken, patties, and family plates.",
-        imageUrl: "/restaurant3trip-worth-it.png",
-        hoverImageUrl: "/Restaurant-trip-worth-it.png",
-        logoUrl: "/restaurant3trip-worth-it.png",
-        imageAlt: "Caribbean food plate with tropical Miami restaurant atmosphere",
-        offer: "10% off your first order when you mention the rider guide.",
-        cta: "Visit Page",
-        href: "#island-bites",
-      },
-      {
-        slug: "biscayne-coffee-stop",
-        name: "Biscayne Coffee Stop",
-        category: "Food & Restaurants",
-        description:
-          "Coffee, breakfast sandwiches, and grab-and-go pastries for busy mornings.",
-        imageUrl: "/Coffee-shop-trip-worth-it.png",
-        hoverImageUrl: "/restaurant3trip-worth-it.png",
-        logoUrl: "/Coffee-shop-trip-worth-it.png",
-        imageAlt: "Bright cafe style workspace with natural light",
-        offer: "Free flavor shot with any iced latte.",
-        cta: "Visit",
-        href: "#biscayne-coffee-stop",
-      },
-      {
-        slug: "magic-city-tacos",
-        name: "Magic City Tacos",
-        category: "Food & Restaurants",
-        description:
-          "Street tacos, rice bowls, and quick dinner combinations near Miami nightlife.",
-        imageUrl: "/restaurat2-trip-worth-it.png",
-        hoverImageUrl: "/restaurat2-trip-worth-it.png",
-        hoverVideoUrl: "/taco/rider-choice.mp4",
-        logoUrl: "/restaurat2-trip-worth-it.png",
-        imageAlt: "Fresh tacos and Mexican food in a lively Miami restaurant",
-        offer: "Ask about this week’s rider special.",
-        cta: "Learn More",
-        href: "#magic-city-tacos",
-      },
-    ],
-  },
-  {
-    id: "beauty-barber",
-    title: "Beauty / Barber",
-    eyebrow: "Look sharp",
-    listings: [
-      {
-        slug: "fresh-line-barber-studio",
-        name: "Fresh Line Barber Studio",
-        category: "Beauty / Barber",
-        description:
-          "Clean cuts, beard trims, and walk-in grooming appointments.",
-        imageUrl: "/Barber-shop-trip-worth-it.png",
-        hoverImageUrl: "/Women-Care-Trip-worth-it.png",
-        imageAlt: "Stylish barber chair and grooming station",
-        offer: "Get 10% discount your first day.",
-        cta: "Call",
-        href: "tel:+13055550142",
-      },
-      {
-        slug: "glow-miami-beauty-bar",
-        name: "Glow Miami Beauty Bar",
-        category: "Beauty / Barber",
-        description:
-          "Brows, lashes, makeup touchups, and quick beauty appointments.",
-        imageUrl: "/Women-Care-Trip-worth-it.png",
-        hoverImageUrl: "/Barber-shop-trip-worth-it.png",
-        logoUrl: "/Women-Care-Trip-worth-it.png",
-        imageAlt: "Elegant beauty studio with makeup station and warm lighting",
-        cta: "Learn More",
-        href: "#glow-miami-beauty-bar",
-      },
-    ],
-  },
-  {
-    id: "auto-mechanic",
-    title: "Auto / Mechanic",
-    eyebrow: "Vehicle help",
-    listings: [
-      {
-        slug: "driveready-mobile-mechanic",
-        name: "DriveReady Mobile Mechanic",
-        category: "Auto / Mechanic",
-        description:
-          "Mobile diagnostics, brakes, batteries, and basic repair support.",
-        imageUrl: "/Car-Repair-Trip-Worth-it.png",
-        hoverImageUrl: "/Car-wash-trip-worth-it.png",
-        logoUrl: "/Car-Repair-Trip-Worth-it.png",
-        imageAlt: "Mobile mechanic repairing a car outside",
-        offer: "Driver-friendly scheduling available.",
-        cta: "Call",
-        href: "tel:+13055550166",
-      },
-      {
-        slug: "sunshine-auto-detail",
-        name: "Sunshine Auto Detail",
-        category: "Auto / Mechanic",
-        description:
-          "Interior refreshes, wash packages, and odor treatment for busy vehicles.",
-        imageUrl: "/Car-wash-trip-worth-it.png",
-        hoverImageUrl: "/Car-Repair-Trip-Worth-it.png",
-        logoUrl: "/Car-wash-trip-worth-it.png",
-        imageAlt: "Professional car detailing in a bright garage",
-        cta: "Book",
-        href: "#sunshine-auto-detail",
-      },
-    ],
-  },
-  {
-    id: "tax-legal",
-    title: "Tax / Legal",
-    eyebrow: "Professional support",
-    listings: [
-      {
-        slug: "beacon-tax-prep",
-        name: "Beacon Tax Prep",
-        category: "Tax / Legal",
-        description:
-          "Tax prep, 1099 support, bookkeeping setup, and document review.",
-        imageUrl: "/Tax-Return-trip-worth-it.png",
-        hoverImageUrl: "/Notary-trip-worth-it.png",
-        imageAlt: "Professional office desk with tax paperwork and laptop",
-        offer: "Free 15-minute intro call for new clients.",
-        cta: "Learn More",
-        href: "#beacon-tax-prep",
-      },
-      {
-        slug: "north-river-notary",
-        name: "North River Notary",
-        category: "Tax / Legal",
-        description:
-          "Mobile notary, document signing, and appointment-based paperwork help.",
-        imageUrl: "/Notary-trip-worth-it.png",
-        hoverImageUrl: "/Tax-Return-trip-worth-it.png",
-        logoUrl: "/Notary-trip-worth-it.png",
-        imageAlt: "Professional signing paperwork at a desk",
-        cta: "Call",
-        href: "tel:+13055550188",
-      },
-    ],
-  },
-  {
-    id: "care-recovery",
-    title: "Care & Recovery",
-    eyebrow: "Family and recovery help",
-    listings: [
-      {
-        slug: "the-compere-touch",
-        name: "The Compere Touch",
-        category: "Care & Recovery",
-        description:
-          "Concierge care, recovery support, companion care, and personalized help for families and clients needing support at home or after procedures.",
-        imageUrl: "/Thecomperetouch-4-trip-worth-it.png",
-        hoverImageUrl: "/Recovery1-trip-worth-it.png",
-        imageAlt: "The Compere Touch concierge care and recovery support",
-        offer:
-          "Helpful for post-procedure visits, family check-ins, and at-home support.",
-        cta: "Visit Page",
-        href: "https://thecomperetouch.com",
-      },
-      {
-        slug: "resteasy-recovery-rides",
-        name: "RestEasy Recovery Rides",
-        category: "Care & Recovery",
-        description:
-          "Coordinated ride support for appointments, pharmacy stops, and follow-up visits.",
-        imageUrl: "/Recovery1-trip-worth-it.png",
-        hoverImageUrl: "/Thecomperetouch-4-trip-worth-it.png",
-        logoUrl: "/Recovery1-trip-worth-it.png",
-        imageAlt: "Recovery support and care coordination",
-        cta: "Learn More",
-        href: "#resteasy-recovery-rides",
-      },
-    ],
-  },
-  {
-    id: "events-attractions",
-    title: "Events / Attractions",
-    eyebrow: "Explore Miami",
-    listings: [
-      {
-        slug: "little-havana-walk",
-        name: "Little Havana Walk",
-        category: "Events / Attractions",
-        description:
-          "A simple starter route for food, music, shops, and culture stops.",
-        imageUrl: "/event=trip-worth-it.png",
-        hoverImageUrl: "/Liitle-havan-walk-trip-worth-it.png",
-        logoUrl: "/event=trip-worth-it.png",
-        imageAlt: "Miami food and culture experience",
-        offer: "Great for visitors with 1-2 hours free.",
-        cta: "Visit",
-        href: "#little-havana-walk",
-      },
-      {
-        slug: "bayfront-weekend-picks",
-        name: "Bayfront Weekend Picks",
-        category: "Events / Attractions",
-        description:
-          "Nearby markets, waterfront events, and easy local plans near Miami’s waterfront.",
-        imageUrl: "/Liitle-havan-walk-trip-worth-it.png",
-        hoverImageUrl: "/event=trip-worth-it.png",
-        hoverVideoUrl: "/discover/miami.mp4",
-        logoUrl: "/Liitle-havan-walk-trip-worth-it.png",
-        imageAlt: "Miami waterfront, local markets, and weekend attractions",
-        offer: "Explore this weekend’s waterfront picks.",
-        cta: "Explore",
-        href: "#bayfront-weekend-picks",
-      },
-    ],
-  },
-];
-
+const featuredBusinesses: FeaturedBusiness[] = miamiPublicCatalog
+  .filter((business) => ["the-compere-touch", "versailles-restaurant", "panther-coffee-wynwood"].includes(business.slug))
+  .map((business) => ({
+    ...business,
+    offer: business.offer ?? "Independent public listing · not a pilot partner",
+  }));
+const listingSections: ListingSection[] = getMiamiCatalogSections().map((section) => ({
+  ...section,
+  listings: section.listings,
+}));
 const leadTargets = listingSections.flatMap((section) =>
-  section.listings.map((listing) => ({
-    businessSlug: listing.slug,
-    businessName: listing.name,
-    category: section.title,
+  section.listings.filter((listing) => listing.slug === "the-compere-touch").map((listing) => ({
+    businessSlug: listing.slug, businessName: listing.name, category: section.title,
   }))
 );
+const categories: Category[] = listingSections.map((section) => ({
+  name: section.title, href: `#${section.id}`,
+  description: section.title === "Food & Restaurants" ? "Real restaurants and coffee shops" :
+    section.title === "Care & Recovery" ? "Care and family support" : "Local cultural experiences",
+  accent: "border-cyan-200 bg-cyan-50 text-slate-950",
+}));
 
 /*
   HERO MEDIA:
@@ -778,7 +485,7 @@ function FeaturedCard({ business }: { business: FeaturedBusiness }) {
             {business.cta}
           </TrackingLink>
 
-          <a
+          {business.slug === "the-compere-touch" ? <a
             href="#request-info"
             data-lead-business={business.name}
             data-lead-business-slug={business.slug}
@@ -793,7 +500,7 @@ function FeaturedCard({ business }: { business: FeaturedBusiness }) {
             className="btn-press inline-flex min-h-11 w-full items-center justify-center rounded-full border border-slate-200 bg-white px-5 text-sm font-black text-slate-950 hover:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2"
           >
             Request Info
-          </a>
+          </a> : null}
         </div>
       </div>
     </article>
@@ -831,6 +538,7 @@ function ListingCard({
         <p className="mt-4 text-sm leading-6 text-slate-600">
           {listing.description}
         </p>
+        {listing.slug !== "the-compere-touch" ? <p className="mt-2 text-xs font-semibold text-slate-500">Independent public listing · not a pilot partner</p> : null}
 
         {listing.offer ? (
           <p className="mt-4 rounded-2xl bg-cyan-50 px-3 py-2 text-sm font-black leading-5 text-cyan-950">
@@ -852,7 +560,7 @@ function ListingCard({
           {listing.cta}
         </TrackingLink>
 
-        <a
+        {listing.slug === "the-compere-touch" ? <a
           href="#request-info"
           data-lead-business={listing.name}
           data-lead-business-slug={listing.slug}
@@ -866,8 +574,8 @@ function ListingCard({
           data-business-category={section.title}
           className="btn-press inline-flex min-h-10 w-full items-center justify-center rounded-full border border-slate-200 bg-white px-4 text-sm font-black text-slate-950 hover:border-cyan-300 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2"
         >
-          Get This Offer
-        </a>
+          Request Info
+        </a> : null}
         </div>
       </div>
     </article>
@@ -957,13 +665,14 @@ export default function MiamiPage() {
               </h1>
 
               <p className="mt-3 max-w-2xl text-sm font-medium leading-6 text-white/85 drop-shadow-lg sm:mt-5 sm:text-xl sm:leading-7">
-                Curated local food, services, experiences, and useful places for
-                riders, visitors, and locals moving around Miami.
+                Explore real Miami food, services and experiences. Publicly listed businesses are not necessarily pilot partners; offers appear only when approved.
               </p>
 
             </div>
         </div>
       </section>
+
+      <section className="mx-auto max-w-6xl px-4 pt-6"><p className="rounded-xl border border-cyan-200 bg-cyan-50 p-3 text-sm font-semibold text-slate-800">Directory listings use publicly available business information. Businesses marked as independent listings are not sponsors or participating pilot partners. Check details with each business before visiting.</p><MiamiDiscoverySearch /></section>
 
       <section id="categories" className="scroll-mt-6">
         <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">

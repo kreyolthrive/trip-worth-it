@@ -82,7 +82,7 @@ async function fetchBusinessesFromSupabase() {
   assertSupabaseConfig();
 
   const response = await fetch(
-    `${supabaseUrl}/rest/v1/rlg_businesses?select=id,slug,business_name,category,description,address,phone,website,latitude,longitude,rating,localness_score,quality_score,participation_tier,is_verified,is_active&is_active=eq.true`,
+    `${supabaseUrl}/rest/v1/rlg_businesses?select=id,slug,business_name,category,description,address,phone,website,latitude,longitude,rating,localness_score,quality_score,participation_tier,is_verified,is_active&is_active=eq.true&is_verified=eq.true`,
     {
       headers: getSupabaseHeaders(),
       cache: "no-store",
@@ -178,7 +178,10 @@ export async function POST(request: Request) {
 
     if (
       typeof body.latitude !== "number" ||
-      typeof body.longitude !== "number"
+      typeof body.longitude !== "number" ||
+      !Number.isFinite(body.latitude) || !Number.isFinite(body.longitude) ||
+      body.latitude < -90 || body.latitude > 90 ||
+      body.longitude < -180 || body.longitude > 180
     ) {
       return NextResponse.json(
         { error: "latitude and longitude are required." },
@@ -186,6 +189,12 @@ export async function POST(request: Request) {
       );
     }
 
+    if (body.limit !== undefined && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 30)) {
+      return NextResponse.json({ error: "limit must be between 1 and 30." }, { status: 400 });
+    }
+    if (body.categories !== undefined && (!Array.isArray(body.categories) || body.categories.length > 20 || !body.categories.every((c) => typeof c === "string" && c.length <= 80))) {
+      return NextResponse.json({ error: "Invalid categories." }, { status: 400 });
+    }
     const rows = await fetchBusinessesFromSupabase();
     const businesses = rows.map(mapBusiness);
 

@@ -166,8 +166,10 @@ begin
    where id=v_sale.id;
  elsif p_event_type='charge.dispute.created' then
   if v_tx.paid_at is null then raise exception 'Dispute without verified payment';end if;
-  update public.rlg_transactions set status='disputed' where id=v_tx.id;
-  update public.rlg_sale_checkout_reservations set status='disputed',updated_at=now() where id=v_sale.id;
+  if v_tx.status <> 'refunded' then
+   update public.rlg_transactions set status='disputed' where id=v_tx.id;
+   update public.rlg_sale_checkout_reservations set status='disputed',updated_at=now() where id=v_sale.id;
+  end if;
   update public.rlg_ambassador_reward_claims set status='disputed',reviewed_at=now()
     where transaction_id=v_tx.id and status in ('pending','approved');
  end if;

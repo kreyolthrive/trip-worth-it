@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 export const runtime = "nodejs";
 const categories = new Set(["Food & Restaurants","Beauty/Barber","Auto/Mechanic","Tax/Legal","Care & Recovery","Events/Attractions","Shopping","Other"]);
 function clean(v: unknown, max: number) { return typeof v === "string" ? v.trim().slice(0,max) : ""; }
@@ -27,8 +27,10 @@ export async function POST(request: Request) {
  if (!url || !key || !salt) return Response.json({error:"Feedback is temporarily unavailable"},{status:503});
  // Only use a provider-trusted client IP header after verifying proxy configuration.
  // A spoofable forwarding header is not sufficient for robust abuse prevention.
- const ip=process.env.FEEDBACK_TRUST_PROXY_IP === "true" ? (request.headers.get("x-real-ip") || "unknown") : "unknown";
- const fingerprint=createHash("sha256").update(salt + ":" + ip).digest("hex");
+ const ip=process.env.FEEDBACK_TRUST_PROXY_IP === "true" ? (request.headers.get("x-real-ip") || "unknown") : "";
+ const cookie=request.headers.get("cookie")?.match(/(?:^|;\\s*)rlg_feedback_visitor=([a-f0-9]{32})/);
+ const visitor=cookie?.[1] ?? randomBytes(16).toString("hex");
+ const fingerprint=createHmac("sha256",salt).update(ip + ":" + visitor).digest("hex");
  try {
   const response=await fetch(url.replace(/\/$/,"")+"/rest/v1/rpc/rlg_submit_passenger_feedback",{
    method:"POST",cache:"no-store",headers:{apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"},
@@ -37,6 +39,6 @@ export async function POST(request: Request) {
     p_driver_slug:clean(body.driver,80),p_campaign_code:clean(body.campaign,80),p_abuse_fingerprint:fingerprint})
   });
   if (!response.ok) return Response.json({error:"Unable to save feedback right now. Please try again later."},{status:503});
-  return Response.json({ok:true});
+  return Response.json({ok:true},{headers:{"Set-Cookie":`rlg_feedback_visitor=${visitor}; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`}});
  } catch { return Response.json({error:"Unable to save feedback right now"},{status:503}); }
 }

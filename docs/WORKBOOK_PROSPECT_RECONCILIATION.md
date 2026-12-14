@@ -2,7 +2,7 @@
 
 Source: `Rider_Local_Guide_Business_Prospect_Audit_v3_Categorized.xlsx`, sheet **Prospect Audit**, research snapshot **13 December 2026**. This file retains the source's categorical judgments; it is not a newly verified merchant partnership register.
 
-**15 prospects:** Miami-Dade 7, Broward 8. Workbook statuses are preliminary **pilot-fit** judgments, not merchant permission or approval. All below remain `unclaimed`, `not contacted`, and `not billable`.
+**15 independent directory listings added to the development branch** from the workbook (Miami-Dade 7, Broward 8). A public directory listing is not pilot enrollment. Workbook statuses are preliminary **pilot-fit** judgments, not merchant permission or approval. All below remain `unclaimed`, `not contacted`, and `not billable`.
 
 | County | Business | Business type | Proposed pilot category | Preliminary fit | Source |
 |---|---|---|---|---|---|
@@ -25,11 +25,15 @@ Source: `Rider_Local_Guide_Business_Prospect_Audit_v3_Categorized.xlsx`, sheet *
 ## Publication and outreach boundaries
 
 * The Compere Touch is a **real existing business**, retained on the Miami public guide independently of this prospect workbook.
-* Do **not** automatically seed this prospect list into the public directory, or infer consent from a business's website being public.
+* The owner's request authorizes presenting these businesses as public directory listings in the development version. This does not establish merchant partnership, approved deals, participation, or consent to monetization.
 * Source audit notes that social engagement, business quality, owner readiness, and willingness to participate require direct verification. No dimension scores are provided in the source workbook.
-* Keep the original six site categories: Food & Restaurants; Beauty / Barber; Auto / Mechanic; Tax / Legal; Care & Recovery; Events / Attractions.
+* Keep the six original service categories, and add **Shopping & Local Finds** only for genuinely retail businesses.
 * Books & Books fits Events / Attractions only for specific public readings and events; the general bookstore listing is retail.
 * Broward Locksmith fits Auto / Mechanic only for vehicle keys and automotive locksmith services and only once verified.
-* The six outside-category prospects stay in the private outreach backlog; do not relabel them as food or attractions.
+* The six retail prospects are separately classified under Shopping & Local Finds; they are not relabeled as food or attractions.
 * The first outreach sequence should focus on Miami-Dade; Broward is a later geographic expansion.
 * Merchant agreement, any offer, actual payment terms and participation status require documented approval before changing public placement or enabling financial flows.
+
+## Publication follow-ups
+
+All listings must be refreshed against business-controlled sites before production release. The workbook is a dated 2026-12-13 screening snapshot; no owner agreements have been obtained for the fifteen candidates. Business-action monetization must require a separately confirmed merchant relationship. The public Miami page currently uses a code-defined catalog; the independent Supabase recommendation API is not the publication source for the page.

@@ -211,40 +211,37 @@ export async function readLocalDiscoveryLeads() {
 }
 
 export async function appendLocalDiscoveryEvent(event: LocalDiscoveryEvent) {
-  if (isSupabaseConfigured()) {
-    try {
-      const [inserted] = await insertSupabaseRows("local_discovery_events", [
-        {
-          event_type: event.event_type,
-          driver_slug: event.driver_slug,
-          city: event.city,
-          page_path: event.page_path,
-          visitor_session_id: event.visitor_session_id,
-          user_agent: event.user_agent,
-          referrer: event.referrer,
-          utm_source: event.utm_source,
-          utm_medium: event.utm_medium,
-          utm_campaign: event.utm_campaign,
-          category: event.category,
-          business_name: event.business_name,
-          click_target_href: event.click_target_href,
-          metadata: event.metadata || {},
-          created_at: event.created_at,
-        },
-      ]);
-
-      return {
-        entry: normalizeLocalDiscoveryEvent(inserted) || event,
-        mode: "supabase" as const,
-      };
-    } catch (error) {
-      console.info("[local-discovery:supabase-event-write-fallback]", error);
-    }
+  if (!isSupabaseConfigured()) {
+    throw new Error("Durable event storage is not configured.");
   }
-
-  const existing = await readJsonArray(EVENTS_PATH, normalizeLocalDiscoveryEvent);
-  const entry = await appendJsonEntry(EVENTS_PATH, event, existing);
-  return { entry, mode: "json_file" as const };
+  // Never fall back to local JSON for pilot evidence in a serverless app:
+  // local writes are not shared between instances and cannot support proof.
+  const [inserted] = await insertSupabaseRows("local_discovery_events", [
+    {
+      event_type: event.event_type,
+      driver_slug: event.driver_slug,
+      city: event.city,
+      page_path: event.page_path,
+      visitor_session_id: event.visitor_session_id,
+      user_agent: event.user_agent,
+      referrer: event.referrer,
+      utm_source: event.utm_source,
+      utm_medium: event.utm_medium,
+      utm_campaign: event.utm_campaign,
+      category: event.category,
+      business_name: event.business_name,
+      click_target_href: event.click_target_href,
+      metadata: event.metadata || {},
+      created_at: event.created_at,
+    },
+  ]);
+  if (!inserted || !("id" in inserted) || typeof inserted.id !== "string") {
+    throw new Error("Durable event write was not confirmed.");
+  }
+  return {
+    entry: normalizeLocalDiscoveryEvent(inserted) || event,
+    mode: "supabase" as const,
+  };
 }
 
 export async function appendLocalDiscoveryLead(lead: LocalDiscoveryLead) {

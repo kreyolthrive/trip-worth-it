@@ -47,6 +47,18 @@ export async function POST(request: Request) {
     );
   }
 
+  // Do not allow public telemetry ingestion to impersonate the server-only
+  // signed outbound redirect path. It has its own storage write.
+  const clientMetadata = body.metadata;
+  if (
+    clientMetadata &&
+    (typeof clientMetadata !== "object" || Array.isArray(clientMetadata) ||
+      "proof" in clientMetadata || "server_signature" in clientMetadata ||
+      clientMetadata.source === "server_redirect")
+  ) {
+    return NextResponse.json({ error: "Reserved or invalid event metadata." }, { status: 400 });
+  }
+
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -69,7 +81,7 @@ export async function POST(request: Request) {
     page_path: clean(body.pagePath),
     referrer: clean(request.headers.get("referer")),
     user_agent: clean(request.headers.get("user-agent")),
-    metadata: body.metadata && typeof body.metadata === "object" ? body.metadata : {},
+    metadata: clientMetadata ?? {},
   };
 
   const response = await fetch(`${supabaseUrl}/rest/v1/pilot_events`, {
@@ -84,13 +96,13 @@ export async function POST(request: Request) {
   });
 
   if (!response.ok) {
-    const errorText = await response.text();
+    console.error("[pilot-events:storage-failed]", response.status);
 
     return NextResponse.json(
       {
         error:
           "Pilot event could not be saved. Confirm the Supabase table exists and environment variables are correct.",
-        details: errorText,
+
       },
       { status: 500 }
     );

@@ -31,11 +31,7 @@ export async function POST(request: Request) {
     const result = await appendLocalDiscoveryEvent(event);
     return Response.json({ ok: true, mode: result.mode });
   } catch (error) {
-    console.info("[local-discovery:event:demo-mode]", event, error);
-    return Response.json({
-      ok: true,
-      mode: "demo",
-      message: "Tracking endpoint accepted the event. Persistent storage needs to be connected.",
-    });
+    console.error("[local-discovery:event:storage-failed]", error);
+    return jsonError("Event was not recorded. Please retry.", 503);
   }
 }

@@ -133,6 +133,7 @@ begin
   end if;
  elsif p_event_type='charge.refunded' then
   if v_tx.paid_at is null then raise exception 'Refund without verified paid transaction';end if;
+  if p_cumulative_refunded_cents = 0 then raise exception 'Refund event has no verified refund amount'; end if;
   if p_cumulative_refunded_cents < v_tx.refunded_amount_cents then
    update public.rlg_sale_webhook_events set processing_status='ignored',decision='stale_refund' where stripe_event_id=p_event_id;
    return 'ignored_stale_refund';

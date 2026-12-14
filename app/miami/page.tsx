@@ -1,3 +1,4 @@
+import DirectoryViewLink from "@/components/DirectoryViewLink";
 import TrackedOutboundLink from "@/components/TrackedOutboundLink";
 import { miamiPublicCatalog, getMiamiCatalogSections, getPublicListingStatus } from "@/lib/miamiCatalog";
 import { getCuratedCatalogSections } from "@/lib/curatedCatalog";
@@ -91,7 +92,7 @@ type ListingSection = {
 */
 
 const featuredBusinesses: FeaturedBusiness[] = miamiPublicCatalog
-  .filter((business) => ["the-compere-touch", "versailles-restaurant", "panther-coffee-wynwood"].includes(business.slug))
+  .filter((business) => ["the-compere-touch", "leader-service", "riverfront-gondola-tours"].includes(business.slug))
   .map((business) => ({
     ...business,
     offer: business.offer ?? "Independent listing · no approved promotion",
@@ -479,8 +480,8 @@ function FeaturedCard({ business }: { business: FeaturedBusiness }) {
         <p className="mt-4 text-sm leading-6 text-slate-600">
           {business.description}
         </p>
-        <p className="mt-4 rounded-2xl bg-cyan-50 px-4 py-3 text-sm font-black leading-5 text-cyan-950">
-          {business.offer}
+        <p className="mt-4 rounded-2xl bg-cyan-50 px-4 py-3 text-sm font-bold leading-5 text-cyan-950">
+          {business.slug === "the-compere-touch" ? business.offer : "Independent public listing · no partnership or special offer implied"}
         </p>
 
         <div className="mt-auto grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
@@ -685,7 +686,7 @@ export default async function MiamiPage({ searchParams }: { searchParams: Promis
       <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
           <p className="text-sm font-semibold text-slate-700">{fullDirectory ? "Viewing all real, independent directory listings across both counties." : "A selective preview: a few useful places in each category, not a crowded catalog."}</p>
-          <a href={fullDirectory ? "/miami" : "/miami?view=all"} className="inline-flex rounded-full bg-slate-950 px-4 py-2 text-xs font-black text-white hover:bg-slate-800">{fullDirectory ? "Back to curated picks" : "Explore the full directory"}</a>
+          <DirectoryViewLink fullDirectory={fullDirectory} className="inline-flex rounded-full bg-slate-950 px-4 py-2 text-xs font-black text-white hover:bg-slate-800">{fullDirectory ? "Back to curated picks" : "Explore the full directory"}</DirectoryViewLink>
         </div>
       </div>
 
@@ -834,8 +835,7 @@ export default async function MiamiPage({ searchParams }: { searchParams: Promis
           </h2>
 
           <p className="mt-3 text-sm leading-6 text-slate-600">
-            During the pilot, we select only a few businesses per category so the
-            guide stays useful, trustworthy, and easy to navigate.
+            Our first view highlights only a few businesses per category, with the full directory available when you want more options. Selection does not mean paid promotion or merchant endorsement.
           </p>
         </div>
       </section>

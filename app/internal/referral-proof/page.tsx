@@ -1,31 +1,11 @@
 import type { Metadata } from "next";
-import { verifyOutboundProof } from "@/lib/rlgProof";
+import { verifiedMerchantOutboundEvents, type PersistedOutboundEvent } from "@/lib/referralEvidence";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Outbound Referral Evidence | Rider Local Guide",
   robots: { index: false, follow: false },
 };
-
-type PilotEvent = {
-  id: string;
-  business_slug: string | null;
-  driver_slug: string | null;
-  category: string | null;
-  created_at: string;
-  metadata: Record<string, unknown> | null;
-};
-
-function isConfirmedOutbound(event: PilotEvent, key: string) {
-  const proof = event.metadata?.proof;
-  if (event.metadata?.source !== "server_redirect" || !verifyOutboundProof(proof, key)) return false;
-  const issuedAt = Date.parse(proof.timestamp);
-  const storedAt = Date.parse(event.created_at);
-  return proof.businessSlug === event.business_slug &&
-    proof.driverSlug === (event.driver_slug ?? "") &&
-    Number.isFinite(issuedAt) && Number.isFinite(storedAt) &&
-    Math.abs(issuedAt - storedAt) < 5 * 60_000;
-}
 
 function getRollingProofWindowStart() {
   return new Date(Date.now() - 30 * 86400000).toISOString();
@@ -36,7 +16,7 @@ export default async function ReferralProofPage() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const proofKey = process.env.RLG_PROOF_SIGNING_KEY;
   const since = getRollingProofWindowStart();
-  let events: PilotEvent[] = [];
+  let events: PersistedOutboundEvent[] = [];
   let error = "";
   if (!url || !key || !proofKey || proofKey.length < 32) error = "Storage or proof verification is not configured.";
   else {
@@ -53,15 +33,8 @@ export default async function ReferralProofPage() {
         cache: "no-store",
       });
       if (!response.ok) throw new Error("Storage read failed (HTTP " + response.status + ")");
-      const rows = await response.json() as PilotEvent[];
-      const nonces = new Set<string>();
-      events = rows.filter(event => {
-        if (!isConfirmedOutbound(event, proofKey!)) return false;
-        const proof = event.metadata?.proof as { nonce: string };
-        if (nonces.has(proof.nonce)) return false;
-        nonces.add(proof.nonce);
-        return true;
-      });
+      const rows = await response.json() as PersistedOutboundEvent[];
+      events = verifiedMerchantOutboundEvents(rows, proofKey!);
     } catch (e) {
       error = e instanceof Error ? e.message : "Report could not be loaded";
     }
@@ -81,7 +54,7 @@ export default async function ReferralProofPage() {
       <header>
         <p className="text-xs font-bold uppercase tracking-widest text-cyan-700">Private pilot evidence</p>
         <h1 className="mt-2 text-3xl font-black">Tracked outbound referrals</h1>
-        <p className="mt-3 max-w-3xl text-sm text-slate-700">Last 30 days; maximum 1,000 recent matching records. These are HMAC-verified, persisted outbound link requests through Rider Local Guide, excluding duplicate proof nonces. Counts show outbound link requests, not confirmed site arrivals, unique customers, bookings, or revenue. Driver source is a link parameter and is not independently authenticated.</p>
+        <p className="mt-3 max-w-3xl text-sm text-slate-700">Last 30 days; maximum 1,000 recent matching records. Production-only signed evidence; test and preview traffic excluded. These are HMAC-verified, persisted outbound link requests through Rider Local Guide, excluding duplicate proof nonces. Counts show outbound link requests, not confirmed site arrivals, unique customers, bookings, or revenue. Driver source is a link parameter and is not independently authenticated.</p>
       </header>
       {error ? <p className="rounded-xl border border-red-200 bg-red-50 p-4 font-semibold text-red-800">{error}</p> : null}
       <section className="grid gap-3 sm:grid-cols-3">

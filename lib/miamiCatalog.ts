@@ -1,6 +1,57 @@
 // Publicly documented businesses, NOT merchants enrolled in the Rider Local Guide pilot.
 // Official-source URLs and outreach status must be preserved until merchant approval.
-export type MiamiBusiness = {
+/**
+ * County-first pilot geography. A listing's physical base is distinct from the
+ * area a mobile or regional provider actually serves.
+ */
+export const PILOT_COUNTIES = ["Miami-Dade", "Broward"] as const;
+export type PilotCounty = typeof PILOT_COUNTIES[number];
+export type ServiceReach = "local" | "countywide" | "statewide";
+export type ListingType = "local_business" | "regional_provider" | "statewide_provider";
+
+export type BusinessGeography = {
+  city: string;
+  county: PilotCounty;
+  serviceReach: ServiceReach;
+  serviceCounties: PilotCounty[];
+  listingType: ListingType;
+};
+const countyGeography: Record<string, { city: string; county: PilotCounty }> = {
+  "the-compere-touch": { city: "Miami", county: "Miami-Dade" },
+  "versailles-restaurant": { city: "Miami", county: "Miami-Dade" },
+  "sanguich-calle-ocho": { city: "Miami", county: "Miami-Dade" },
+  "azucar-little-havana": { city: "Miami", county: "Miami-Dade" },
+  "panther-coffee-wynwood": { city: "Miami", county: "Miami-Dade" },
+  "olds-havana": { city: "Miami", county: "Miami-Dade" },
+  "ball-and-chain-miami": { city: "Miami", county: "Miami-Dade" },
+  "panther-coffee-coconut-grove": { city: "Miami", county: "Miami-Dade" },
+  "wynwood-walls": { city: "Miami", county: "Miami-Dade" },
+  "museum-of-miami": { city: "Miami", county: "Miami-Dade" },
+  "downtown-miami-souvenirs": { city: "Miami", county: "Miami-Dade" },
+  "books-books-coral-gables": { city: "Coral Gables", county: "Miami-Dade" },
+  "miami-culinary-tours": { city: "Miami Beach", county: "Miami-Dade" },
+  "food-tours-in-miami": { city: "Miami Beach", county: "Miami-Dade" },
+  "chateau-bloom": { city: "Coral Gables", county: "Miami-Dade" },
+  "coral-gables-florist-designed-by-rick": { city: "Coral Gables", county: "Miami-Dade" },
+  "leader-service": { city: "Miami", county: "Miami-Dade" },
+  "coast-boutique": { city: "Lauderdale-by-the-Sea", county: "Broward" },
+  "riverfront-gondola-tours": { city: "Fort Lauderdale", county: "Broward" },
+  "broward-locksmith-inc": { city: "Broward County", county: "Broward" },
+  "fixed-finery-permanent-jewelry": { city: "Plantation", county: "Broward" },
+  "maggies-favorite": { city: "Oakland Park", county: "Broward" },
+  "matthews-jewelers": { city: "Plantation", county: "Broward" },
+  "calusa-coffee-roasters": { city: "Oakland Park", county: "Broward" },
+  "south-florida-food-tour": { city: "Hallandale Beach", county: "Broward" },
+  "vizcaya-museum-gardens": { city: "Miami", county: "Miami-Dade" },
+  "perez-art-museum-miami": { city: "Miami", county: "Miami-Dade" },
+};
+const declaredRegionalService: Record<string, PilotCounty[]> = {
+  // Only claim multiple served counties when the business publishes that reach.
+  "the-compere-touch": ["Miami-Dade", "Broward"],
+  "broward-locksmith-inc": ["Broward"],
+};
+
+export type MiamiBusiness = BusinessGeography & {
   slug: string; name: string; category: string; description: string;
   href: string; sourceUrl: string; address?: string; phone?: string;
   imageUrl?: string; hoverImageUrl?: string; logoUrl?: string;
@@ -9,7 +60,7 @@ export type MiamiBusiness = {
   /** A rider destination can be valuable without being a suitable merchant recruitment target. */
   directoryRole?: "landmark" | "local";
 };
-export const miamiPublicCatalog: MiamiBusiness[] = [
+const catalogSource: Omit<MiamiBusiness, keyof BusinessGeography>[] = [
   { slug:"the-compere-touch",name:"The Compere Touch",category:"Care & Recovery",description:"RN-led concierge nursing and nonclinical family support across Miami-Dade and Broward. Contact the business to discuss availability and service scope.",href:"https://thecomperetouch.com",sourceUrl:"https://thecomperetouch.com",imageUrl:"/Thecomperetouch-4-trip-worth-it.png",hoverImageUrl:"/Recovery1-trip-worth-it.png",logoUrl:"/compere-touch-concierge-logo.png",imageAlt:"The Compere Touch concierge services",offer:"Learn about available care and concierge services.",cta:"Visit Website",pilotStatus:"participating" },
   {slug:"versailles-restaurant",directoryRole:"landmark",name:"Versailles Restaurant",category:"Food & Restaurants",description:"Landmark Cuban restaurant and bakery on Calle Ocho, with a popular walk-up coffee window.",address:"3555 SW 8th St, Miami, FL 33135",phone:"305-444-0240",href:"https://www.versaillesrestaurant.com/",sourceUrl:"https://www.versaillesrestaurant.com/contact",cta:"Visit Website",pilotStatus:"unclaimed"},
   {slug:"sanguich-calle-ocho",name:"Sanguich de Miami — Calle Ocho",category:"Food & Restaurants",description:"Cuban sandwiches, shakes and coffee on SW 8th Street.",address:"2057 SW 8th St, Miami, FL 33135",phone:"305-539-0969",href:"https://sanguich.com/locations/",sourceUrl:"https://sanguich.com/locations/",cta:"Visit Website",pilotStatus:"unclaimed"},
@@ -38,10 +89,28 @@ export const miamiPublicCatalog: MiamiBusiness[] = [
   {"slug":"vizcaya-museum-gardens","name":"Vizcaya Museum and Gardens","category":"Events / Attractions","description":"Historic waterfront estate, gardens and cultural experiences near Coconut Grove. Confirm hours and tickets on the official site.","address":"3251 S Miami Ave, Miami, FL 33129","phone":"305-250-9133","href":"https://vizcaya.org/vizcaya-visitor/","sourceUrl":"https://vizcaya.org/vizcaya-visitor/","cta":"Plan Visit","pilotStatus":"unclaimed","directoryRole":"landmark"},
   {"slug":"perez-art-museum-miami","name":"Pérez Art Museum Miami","category":"Events / Attractions","description":"Contemporary art museum on Biscayne Bay with exhibitions and tours. Confirm current admissions and hours.","address":"1103 Biscayne Blvd, Miami, FL 33132","phone":"305-375-3000","href":"https://www.pamm.org/en/visit/","sourceUrl":"https://www.pamm.org/en/visit/","cta":"Plan Visit","pilotStatus":"unclaimed","directoryRole":"landmark"},
 ];
-const allowedCategories = ["Food & Restaurants","Auto / Mechanic","Care & Recovery","Events / Attractions","Shopping & Local Finds"] as const;
+export const miamiPublicCatalog: MiamiBusiness[] = catalogSource.map((business) => {
+  const location = countyGeography[business.slug];
+  if (!location) throw new Error("Missing approved pilot geography for " + business.slug);
+  const servedCounties = declaredRegionalService[business.slug];
+  const regional = Array.isArray(servedCounties);
+  return {
+    ...business,
+    city: location.city,
+    county: location.county,
+    serviceReach: regional ? "countywide" : "local",
+    serviceCounties: regional ? servedCounties : [location.county],
+    listingType: regional ? "regional_provider" : "local_business",
+  };
+});
+export const CORE_CATEGORIES = [
+  "Food & Restaurants", "Beauty / Barber", "Auto / Mechanic",
+  "Tax / Legal", "Care & Recovery", "Events / Attractions",
+] as const;
+const allowedCategories = [...CORE_CATEGORIES, "Shopping & Local Finds"] as const;
 export function getMiamiCatalogSections(businesses: MiamiBusiness[] = miamiPublicCatalog) {
   return allowedCategories.map((title) => ({
-    id: title === "Food & Restaurants" ? "food-restaurants" : title === "Auto / Mechanic" ? "auto-mechanic" : title === "Care & Recovery" ? "care-recovery" : title === "Shopping & Local Finds" ? "shopping-local-finds" : "events-attractions",
+    id: title === "Food & Restaurants" ? "food-restaurants" : title === "Beauty / Barber" ? "beauty-barber" : title === "Auto / Mechanic" ? "auto-mechanic" : title === "Tax / Legal" ? "tax-legal" : title === "Care & Recovery" ? "care-recovery" : title === "Shopping & Local Finds" ? "shopping-local-finds" : "events-attractions",
     title, eyebrow: title === "Food & Restaurants" ? "Eat nearby" : title === "Auto / Mechanic" ? "Vehicle help" : title === "Care & Recovery" ? "Family and recovery help" : title === "Shopping & Local Finds" ? "Browse local shops" : "Explore Miami",
     listings: businesses.filter((business) => business.category === title)
   })).filter((section) => section.listings.length > 0);
@@ -53,4 +122,19 @@ export function isPilotPartner(business: Pick<MiamiBusiness, "pilotStatus">) {
 /** High-visibility destinations are useful to riders but excluded from premium pilot prospecting. */
 export function getPilotProspectCandidates(businesses: MiamiBusiness[] = miamiPublicCatalog) {
   return businesses.filter((business) => business.pilotStatus === "unclaimed" && business.directoryRole !== "landmark");
+}
+
+/** County filters include a business's declared service area, not only its base. */
+export function listBusinessesServingCounty(county: PilotCounty, businesses = miamiPublicCatalog) {
+  return businesses.filter((business) => business.serviceCounties.includes(county));
+}
+
+/**
+ * Florida-wide support is modeled, but publication is deliberately deferred
+ * until the business's actual statewide coverage is verified and approved.
+ */
+export function isEligibleForPilotPublication(business: MiamiBusiness) {
+  return business.serviceReach !== "statewide" &&
+    business.serviceCounties.length > 0 &&
+    business.serviceCounties.every((county) => PILOT_COUNTIES.includes(county));
 }

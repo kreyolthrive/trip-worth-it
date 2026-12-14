@@ -37,3 +37,51 @@ Repo: kreyolthrive/trip-worth-it; Next.js App Router + Supabase/PostgREST. Inspe
 
 ## Release boundary
 No production migration, Stripe configuration, real payment, payout, merge, or deployment is authorized or performed. All new financial paths are inactive by default.
+
+
+## 2026-12-14 continuation — evidence and blockers
+
+### GitHub Actions failures
+- Original runs: 49325029550 and 49325095067 (failed).
+- Jobs 151778416291 and 151778641703 report runner_id 0, blank runner_name and no steps; job-log fetch returned BlobNotFound.
+- Subsequent branch push/PR runs also report failure without step output. No passing CI is established. Confirm GitHub Actions availability/billing, then rerun and inspect actual lint, TypeScript, build and test failures.
+- Source-only audit found and fixed duplicated invalid SQL in the sale reconciliation migration. Added Vitest API and webhook tests and changed vitest.config.ts to include app/**/*.test.ts. None of these test suites has been demonstrated passing.
+
+### Supabase connection / applied migration evidence
+- Connected Supabase accounts expose only BizSproutAI Production (kspvdcjcqybswmygwort) and motivecrew-validation (qelxpxiffdfoubxoosiy).
+- Dedicated Rider Local Guide project rodtivwdexjxkdgjgpbl is NOT available via the connected Supabase tool account. No Rider Local Guide schema migrations were applied to any remote database. Neither unrelated project was touched.
+- An isolated Rider Local Guide sandbox is required for migration replay, persisted feedback submission tests, QR attribution checks, admin access tests, rewards, and Stripe checkout ledger assertions.
+- Run `supabase db advisors` and validate the full migration chain in a disposable database before applying any migration elsewhere. Do not claim successful execution from checked-in SQL alone.
+
+### Stripe sandbox evidence
+- Available test-only Stripe account: Discover Miami While Your drive sandbox, acct_1UAJuzLi65Fvkvvc, livemode=false.
+- List of test PaymentIntents contained one successful destination-charge PaymentIntent with application_fee_amount; it had no Rider Local Guide transaction metadata. This proves provider sandbox capability only, NOT an RLG checkout integration.
+- Stripe sandbox GetPaymentLinks returned 0; GetCheckoutSessions returned 0. Two connected test accounts were visible. No passenger Stripe Payment Link exists in this account.
+- App includes merchant-owned external web, booking and call links that must be reviewed individually. No passenger fee is authorized. Browsing and feedback stay free.
+
+### New branch changes (not enabled / not validated end-to-end)
+- Public mobile /feedback, `/api/feedback` and server-only persistence RPC with limited abuse prevention. Test-only database migration pending.
+- /miami feedback invitation and attribution continuity through driver slug/campaign.
+- Legacy internal dashboard authentication gate, protected administrative feedback view and ambassador review/actions.
+- /ambassador and /api/ambassador/* use a Supabase Auth email-code flow with server-verified matching driver identity, published terms and enrollment review.
+- Sale checkout reservations + existing transaction/reward ledger integration, approved-by-default-false economic gates, pure commission/refund helper, signed test webhook, refund/dispute ledger entries, paid-claim reconciliation, read-only sale-audit view.
+- `RLG_ENABLE_TEST_CHECKOUT=true` **and** `RLG_ENVIRONMENT=test` **and** an explicitly matching `RLG_TEST_SUPABASE_REF` distinct from `RLG_PRODUCTION_SUPABASE_REF` **and** `STRIPE_TEST_SECRET_KEY=sk_test_...` are required. These must be configured only for a dedicated test deployment. No production checkout or payouts.
+- Admin-only Connect onboarding endpoint generates test account links only for previously bound merchants; does not automatically provision or approve accounts.
+
+### Important unresolved design / implementation gaps
+1. Full database integration tests, successful Stripe test Checkout PaymentIntent, signed webhook replay/refund/dispute handling and provider balance reconciliation have not been performed.
+2. Stripe application fees/transfer reversals on refund or dispute are **not proven**; ledger entries alone do not move or reclaim Stripe funds. Before financial activation, explicitly implement and test provider-side refund behavior and `reverse_transfer`/`refund_application_fee` handling with proper idempotency, where appropriate to the charge structure.
+3. Verify the existing qualified-lead ledger/payout behavior remains independent and safe alongside new sale rewards; block any scheduler path that could mark sale rewards payable without approved claims.
+4. Reward balancing and paid claims require a verified payout transfer and state reconciliation, not just table status updates. No real payouts have occurred.
+5. Driver email-code flow requires correctly configured Supabase Auth email OTP template and an associated verified user. No customers were enrolled.
+6. Current Basic-admin pilot control should be replaced by session/SSO + CSRF controls before handling real financial data. Driver admin isolation and rate limiting need adversarial tests.
+7. The current early-phase webhook and SQL implementations require manual security review and end-to-end verification before they should be considered production-quality.
+
+### Decisions held for approval
+- Merchant commission percentage or fixed fee and an approved versioned agreement.
+- Driver-specific reward configuration, eligibility and reward hold.
+- Charge and settlement liability, Stripe processing and refund fee allocation.
+- Verified transaction attribution window and applicable paid products/offers.
+- Payout timing and disputes and off-platform transaction policy.
+
+**NO GO.** All migrations unapplied; checkout disabled; no production settings changed, no live payments, no payouts, no merge and no deployment.

@@ -9,6 +9,7 @@ const quickFilters = [
   { label: "Auto", value: "auto mechanic" },
   { label: "Care", value: "care recovery" },
   { label: "Events", value: "events attractions" },
+  { label: "Shopping", value: "shopping local finds" },
 ];
 
 function applyDiscoveryFilter(value: string) {
@@ -75,7 +76,7 @@ export default function MiamiDiscoverySearch() {
   }
 
   return (
-    <div className="mt-4 max-w-3xl rounded-[1.5rem] border border-white/20 bg-slate-950/45 p-2.5 shadow-2xl backdrop-blur-xl sm:mt-8 sm:rounded-[1.75rem] sm:p-4">
+    <div className="mt-4 max-w-3xl rounded-[1.5rem] border border-white/20 bg-slate-950 p-2.5 shadow-2xl backdrop-blur-xl sm:mt-8 sm:rounded-[1.75rem] sm:p-4">
       <form onSubmit={handleSubmit} className="flex gap-2 sm:gap-3">
         <label className="sr-only" htmlFor="miami-discovery-search">
           Search Miami businesses and experiences
@@ -85,7 +86,7 @@ export default function MiamiDiscoverySearch() {
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Food, barber, mechanic, recovery care…"
+          placeholder="Food, shopping, mechanic, recovery care…"
           className="min-h-11 min-w-0 flex-1 rounded-full border border-white/20 bg-white px-4 text-xs font-semibold text-slate-950 outline-none placeholder:text-slate-400 focus:border-cyan-300 focus:ring-2 focus:ring-cyan-300/40 sm:min-h-12 sm:px-5 sm:text-sm"
         />
         <button

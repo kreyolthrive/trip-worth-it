@@ -1,3 +1,4 @@
+import TrackedOutboundLink from "@/components/TrackedOutboundLink";
 import { miamiPublicCatalog, getMiamiCatalogSections } from "@/lib/miamiCatalog";
 import MiamiDiscoverySearch from "@/components/MiamiDiscoverySearch";
 import BusinessActionTracker from "@/components/BusinessActionTracker";
@@ -477,18 +478,9 @@ function FeaturedCard({ business }: { business: FeaturedBusiness }) {
         </p>
 
         <div className="mt-auto grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-          <TrackingLink
-            href={business.href}
-            event="featured_business_cta"
-            category={business.category}
-            business={business.name}
-            businessSlug={business.slug}
-            businessName={business.name}
-            action={business.slug === "the-compere-touch" ? getBusinessActionType(business.href, business.cta) : undefined}
-            className="btn-press inline-flex min-h-11 w-full items-center justify-center rounded-full bg-slate-950 px-5 text-sm font-black text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2"
-          >
+          <TrackedOutboundLink businessSlug={business.slug} className="btn-press inline-flex min-h-11 w-full items-center justify-center rounded-full bg-slate-950 px-5 text-sm font-black text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2">
             {business.cta}
-          </TrackingLink>
+          </TrackedOutboundLink>
 
           {business.slug === "the-compere-touch" ? <a
             href="#request-info"

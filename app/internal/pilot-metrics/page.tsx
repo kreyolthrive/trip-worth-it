@@ -109,9 +109,6 @@ export default async function PilotMetricsPage() {
     "category"
   ).slice(0, 5);
 
-  const conversionRate =
-    qrScans > 0 ? Math.round((ctaClicks / qrScans) * 100) : 0;
-
   return (
     <main className="min-h-screen bg-[#f4f7fb] px-4 py-8 text-slate-950 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
@@ -137,6 +134,7 @@ export default async function PilotMetricsPage() {
           >
             Business Pilot Page
           </a>
+          <a href="/internal/referral-proof" className="inline-flex rounded-full border border-slate-200 bg-white px-5 py-2.5 text-sm font-black text-slate-800 shadow-sm hover:border-cyan-300">Signed Outbound Evidence</a>
         </div>
 
         {error ? (
@@ -171,9 +169,7 @@ export default async function PilotMetricsPage() {
           </div>
 
           <p className="mt-5 rounded-2xl bg-white/[0.08] p-4 text-sm font-semibold leading-6 text-slate-300">
-            Current QR-to-CTA action rate:{" "}
-            <span className="font-black text-white">{conversionRate}%</span>.
-            This is early pilot data, not final performance.
+            This is a raw activity snapshot, not a validated conversion funnel. Event totals can include repeat views, test visits, or self-reported driver attribution. Use the separately signed outbound evidence report for merchant-facing link-request counts; bookings and revenue require independent confirmation.
           </p>
         </section>
 

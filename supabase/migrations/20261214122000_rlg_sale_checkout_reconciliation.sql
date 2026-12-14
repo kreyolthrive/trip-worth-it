@@ -19,7 +19,7 @@ create or replace function public.rlg_record_sale_checkout_session(
 ) returns text language plpgsql security definer set search_path=public as $$
 declare v_sale public.rlg_sale_checkout_reservations%rowtype;v_tx public.rlg_transactions%rowtype;
 begin
- if p_checkout_session_id !~ '^cs_test_[A-Za-z0-9]+
+ if p_checkout_session_id not like 'cs_test_%' or p_connected_account_id not like 'acct_%' then raise exception 'Test checkout and connected account required'; end if;
  select * into v_sale from public.rlg_sale_checkout_reservations where transaction_id=p_transaction_id for update;
  if not found then raise exception 'Checkout reservation not found';end if;
  select * into v_tx from public.rlg_transactions where id=p_transaction_id for update;

@@ -41,6 +41,8 @@ type BusinessListing = BusinessMedia & {
   name: string;
   category?: string;
   description: string;
+  address?: string;
+  phone?: string;
   offer?: string;
   cta: string;
   href: string;
@@ -97,10 +99,11 @@ const leadTargets = listingSections.flatMap((section) =>
 const categories: Category[] = [
  {name:"Food & Restaurants",href:"#food-restaurants",description:"Restaurants and coffee shops",accent:"border-orange-200 bg-orange-50 text-orange-950"},
  {name:"Beauty / Barber",href:"/business-pilot",description:"Pilot invitations open",accent:"border-fuchsia-200 bg-fuchsia-50 text-fuchsia-950"},
- {name:"Auto / Mechanic",href:"/business-pilot",description:"Pilot invitations open",accent:"border-sky-200 bg-sky-50 text-sky-950"},
+ {name:"Auto / Mechanic",href:"#auto-mechanic",description:"Vehicle help and repair",accent:"border-sky-200 bg-sky-50 text-sky-950"},
  {name:"Tax / Legal",href:"/business-pilot",description:"Pilot invitations open",accent:"border-indigo-200 bg-indigo-50 text-indigo-950"},
  {name:"Care & Recovery",href:"#care-recovery",description:"Home and family support",accent:"border-rose-200 bg-rose-50 text-rose-950"},
  {name:"Events / Attractions",href:"#events-attractions",description:"Tourism and culture",accent:"border-emerald-200 bg-emerald-50 text-emerald-950"},
+ {name:"Shopping & Local Finds",href:"#shopping-local-finds",description:"Shops, gifts and local discoveries",accent:"border-amber-200 bg-amber-50 text-amber-950"},
 ];
 
 /*
@@ -519,7 +522,7 @@ function ListingCard({
   return (
     <article
       data-discovery-card
-      data-discovery-search={`${listing.name} ${listing.category ?? section.title} ${listing.description} ${listing.offer ?? ""}`}
+      data-discovery-search={`${listing.name} ${listing.category ?? section.title} ${listing.description} ${listing.address ?? ""} ${listing.offer ?? ""}`}
       className="group flex h-full flex-col overflow-hidden rounded-[2rem] border border-slate-200 bg-white p-3 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.72)] transition duration-500 hover:-translate-y-1 hover:shadow-[0_32px_82px_-42px_rgba(6,182,212,0.28)] sm:p-4"
     >
       <BusinessMediaPanel business={listing} compact />
@@ -540,6 +543,7 @@ function ListingCard({
         <p className="mt-4 text-sm leading-6 text-slate-600">
           {listing.description}
         </p>
+        {listing.address ? <p className="mt-2 text-xs leading-5 text-slate-600">{listing.address}</p> : null}
         {listing.slug !== "the-compere-touch" ? <p className="mt-2 text-xs font-semibold text-slate-500">Independent public listing · not a pilot partner</p> : null}
 
         {listing.offer ? (
@@ -667,7 +671,7 @@ export default function MiamiPage() {
               </h1>
 
               <p className="mt-3 max-w-2xl text-sm font-medium leading-6 text-white/85 drop-shadow-lg sm:mt-5 sm:text-xl sm:leading-7">
-                Explore real Miami food, services and experiences. Publicly listed businesses are not necessarily pilot partners; offers appear only when approved.
+                Discover real businesses across Miami-Dade and Broward. Independent listings are not pilot partners; special offers require approval.
               </p>
 
             </div>

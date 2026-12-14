@@ -1,6 +1,11 @@
 -- Test-only sale checkout registration. No merchant economic defaults are authorized.
 -- Existing transactions, referrals, merchant accounts and ledgers stay authoritative.
 begin;
+-- Existing numerical defaults in prior migrations are NOT commercial authorizations.
+alter table public.rlg_merchant_accounts
+ add column if not exists sale_commission_approved boolean not null default false;
+alter table public.rlg_driver_accounts
+ add column if not exists ambassador_reward_approved boolean not null default false;
 create table if not exists public.rlg_sale_offers (
  id uuid primary key default gen_random_uuid(),
  business_id uuid not null references public.rlg_businesses(id) on delete restrict,
@@ -43,9 +48,9 @@ begin
  if not found then raise exception 'Approved sale offer not found';end if;
  select * into v_merchant from public.rlg_merchant_accounts where business_id=v_ref.business_id;
  if not found or v_merchant.is_active is distinct from true or v_merchant.charges_enabled is distinct from true
-  or v_merchant.pricing_model <> 'transaction_percentage' or v_merchant.agreement_version is null
+  or v_merchant.pricing_model <> 'transaction_percentage' or v_merchant.sale_commission_approved is distinct from true or v_merchant.agreement_version is null
   or v_merchant.agreement_accepted_at is null or v_merchant.agreement_accepted_at > now()
-  or v_merchant.stripe_account_id is null or v_merchant.onboarding_status <> 'complete'
+  or v_merchant.stripe_account_id is null or v_merchant.onboarding_status <> 'complete' or v_merchant.payouts_enabled is distinct from true
  then raise exception 'Merchant not approved for connected sale checkout';end if;
  select * into v_business from public.rlg_businesses where id=v_ref.business_id and is_active=true;
  if not found then raise exception 'Inactive business';end if;

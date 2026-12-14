@@ -7,6 +7,7 @@ const quickFilters = [
   { label: "Food", value: "food restaurants" },
   { label: "Beauty", value: "beauty barber" },
   { label: "Auto", value: "auto mechanic" },
+  { label: "Tax / Legal", value: "tax legal" },
   { label: "Care", value: "care recovery" },
   { label: "Events", value: "events attractions" },
   { label: "Shopping", value: "shopping local finds" },
@@ -43,7 +44,7 @@ function applyDiscoveryFilter(value: string, county: "all" | "miami-dade" | "bro
   return visibleCount;
 }
 
-export default function MiamiDiscoverySearch() {
+export default function MiamiDiscoverySearch({ fullDirectory = false }: { fullDirectory?: boolean }) {
   const [query, setQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState("");
   const [county, setCounty] = useState<"all" | "miami-dade" | "broward">("all");
@@ -51,9 +52,9 @@ export default function MiamiDiscoverySearch() {
 
   const status = useMemo(() => {
     if (resultCount === null) return "Search Miami-Dade and Broward businesses and experiences";
-    if (resultCount === 0) return "No matches yet—try another category";
+    if (resultCount === 0) return fullDirectory ? "No matching directory listings yet" : "No matches in curated picks. Try the full directory.";
     return `${resultCount} local ${resultCount === 1 ? "match" : "matches"}`;
-  }, [resultCount]);
+  }, [resultCount, fullDirectory]);
 
   function runSearch(value: string, shouldScroll = true) {
     const count = applyDiscoveryFilter(value, county);
@@ -142,6 +143,7 @@ export default function MiamiDiscoverySearch() {
           </button>
         ))}
       </div>
+      {!fullDirectory ? <a href="/miami?view=all" className="mt-3 inline-flex rounded-full border border-white/25 px-4 py-2 text-xs font-black text-cyan-200 hover:bg-white/10">Browse every business in the full directory</a> : null}
       <p className="mt-3 hidden px-1 text-xs font-semibold text-white/70 sm:block" aria-live="polite">
         {status}
       </p>

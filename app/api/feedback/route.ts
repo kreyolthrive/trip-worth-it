@@ -28,8 +28,8 @@ export async function POST(request: Request) {
  // Only use a provider-trusted client IP header after verifying proxy configuration.
  // A spoofable forwarding header is not sufficient for robust abuse prevention.
  const ip=process.env.FEEDBACK_TRUST_PROXY_IP === "true" ? (request.headers.get("x-real-ip") || "unknown") : "";
-  const cookie=request.headers.get("cookie")?.match(/(?:^|;\s*)rlg_feedback_visitor=([a-f0-9]{32})/);
- const visitor=cookie?.[1] ?? randomBytes(16).toString("hex");
+ const cookie=request.headers.get("cookie")?.split(";").map(part=>part.trim()).find(part=>/^rlg_feedback_visitor=[a-f0-9]{32}$/.test(part))?.split("=")[1];
+ const visitor=cookie ?? randomBytes(16).toString("hex");
  const fingerprint=createHmac("sha256",salt).update(ip + ":" + visitor).digest("hex");
  try {
   const response=await fetch(url.replace(/\/$/,"")+"/rest/v1/rpc/rlg_submit_passenger_feedback",{

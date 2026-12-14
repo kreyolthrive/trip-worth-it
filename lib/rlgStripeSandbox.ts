@@ -4,6 +4,8 @@ export function stripeSandboxConfig(){
  if(process.env.RLG_ENABLE_TEST_CHECKOUT!=="true")throw Error("Stripe sale checkout disabled");
  const key=process.env.STRIPE_TEST_SECRET_KEY, url=process.env.SUPABASE_URL, service=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!key?.startsWith("sk_test_")||!url||!service)throw Error("Stripe test-only configuration required");
+ const testRef=process.env.RLG_TEST_SUPABASE_REF;
+ if(process.env.RLG_ENVIRONMENT!=="test"||!testRef||!/^[a-z0-9]{20}$/.test(testRef)||new URL(url).hostname!==testRef+".supabase.co")throw Error("Dedicated Rider Local Guide test database is required");
  return {key,url:url.replace(/\/$/,""),service};
 }
 export type CheckoutProposal={transactionId:string;businessName:string;description:string;amountCents:number;currency:"usd";commissionBps:number;agreementVersion:string;agreementAcceptedAt:string;connectedAccountId:string;checkoutKey:string};

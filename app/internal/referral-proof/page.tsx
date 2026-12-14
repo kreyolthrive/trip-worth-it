@@ -27,11 +27,15 @@ function isConfirmedOutbound(event: PilotEvent, key: string) {
     Math.abs(issuedAt - storedAt) < 5 * 60_000;
 }
 
+function getRollingProofWindowStart() {
+  return new Date(Date.now() - 30 * 86400000).toISOString();
+}
+
 export default async function ReferralProofPage() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const proofKey = process.env.RLG_PROOF_SIGNING_KEY;
-  const since = new Date(Date.now() - 30 * 86400000).toISOString();
+  const since = getRollingProofWindowStart();
   let events: PilotEvent[] = [];
   let error = "";
   if (!url || !key || !proofKey || proofKey.length < 32) error = "Storage or proof verification is not configured.";

@@ -157,6 +157,19 @@ begin
    values(v_tx.id,v_tx.referral_id,v_tx.driver_id,v_tx.business_id,'sale:reward_refund:'||p_event_id,'refund:reward:'||p_event_id,
     'reward_reversal',-v_reward_delta,'usd','pending');
   end if;
+  -- Hold remaining reward and mark the claim for human review on any refund.
+  -- Never pay a fully refunded sale, and never leave a partially refunded claim approved.
+  update public.rlg_ambassador_reward_claims
+  set status=case when p_cumulative_refunded_cents=p_gross_cents then 'reversed' else 'disputed' end,
+      reviewed_at=now()
+  where transaction_id=v_tx.id and status in ('pending','approved','disputed')
+    and (status <> 'disputed' or p_cumulative_refunded_cents=p_gross_cents);
+  if p_cumulative_refunded_cents=p_gross_cents then
+   update public.rlg_driver_reward_ledger
+   set status='cancelled'
+   where transaction_id=v_tx.id and entry_type='reward_earned'
+     and status in ('pending','payable','scheduled');
+  end if;
   update public.rlg_transactions set refunded_amount_cents=p_cumulative_refunded_cents,
    refunded_at=coalesce(refunded_at,now()),
    status=case when p_cumulative_refunded_cents=p_gross_cents then 'refunded' else 'partially_refunded' end

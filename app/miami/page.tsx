@@ -47,6 +47,7 @@ type BusinessListing = BusinessMedia & {
   county?: string;
   serviceReach?: string;
   serviceCounties?: string[];
+  listingType?: string;
   phone?: string;
   offer?: string;
   cta: string;
@@ -543,7 +544,13 @@ function ListingCard({
           {listing.description}
         </p>
         {listing.address ? <p className="mt-2 text-xs leading-5 text-slate-600">{listing.address}</p> : null}
-        {listing.county ? <p className="mt-2 text-xs font-bold text-cyan-900">{listing.city} · {listing.county} County · {listing.serviceReach === "countywide" ? `Serves ${listing.serviceCounties?.join(" and ")}` : "Local location"}</p> : null}
+        {listing.county ? (
+          <div className="mt-2 space-y-1 text-xs font-bold text-cyan-900">
+            <p>{listing.city} · {listing.county} County</p>
+            <p>{listing.serviceReach === "countywide" ? `Serves ${listing.serviceCounties?.join(" and ")} counties` : "Local destination"}</p>
+            <p className="text-slate-500">{listing.listingType === "regional_provider" ? "Regional service provider" : "Local business or attraction"}</p>
+          </div>
+        ) : null}
         {listing.slug !== "the-compere-touch" ? <p className="mt-2 text-xs font-semibold text-slate-500">Independent public listing · not a pilot partner</p> : null}
 
         {listing.offer ? (

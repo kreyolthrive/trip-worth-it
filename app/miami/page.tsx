@@ -410,7 +410,7 @@ function BusinessLogo({
   return (
     <div
       className={`${sizeClass} relative shrink-0 overflow-hidden rounded-2xl border border-white bg-white shadow-[0_18px_38px_-24px_rgba(15,23,42,0.65)]`}
-      aria-label={`${business.name} logo`}
+      aria-label={`${business.name} ${business.logoUrl ? "logo" : "initials; official logo not provided"}`}
     >
       {business.logoUrl ? (
         <div
@@ -450,12 +450,10 @@ function BusinessMediaPanel({
       : undefined;
 
   return (
-    <BusinessMediaGallery
-      primary={primary}
-      secondary={secondary}
-      alt={business.imageAlt ?? business.name}
-      compact={compact}
-    />
+    <div>
+      <BusinessMediaGallery primary={primary} secondary={secondary} alt={business.imageAlt ?? business.name} compact={compact} />
+      {!primary && !secondary ? <p className="mt-2 px-2 text-xs font-medium text-slate-500">Business photo not yet provided or approved.</p> : null}
+    </div>
   );
 }
 
@@ -565,6 +563,7 @@ function ListingCard({
         <TrackedOutboundLink businessSlug={listing.slug} className="btn-press inline-flex min-h-10 w-full items-center justify-center rounded-full bg-slate-950 px-4 text-sm font-black text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2">
           {listing.cta}
         </TrackedOutboundLink>
+        {listing.address && !/service area|unconfirmed/i.test(listing.address) ? <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(listing.name + ", " + listing.address)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center justify-center rounded-full border border-slate-200 bg-white px-4 text-sm font-black text-slate-900 hover:border-cyan-300">Find on Maps</a> : null}
 
         {listing.slug === "the-compere-touch" ? <a
           href="#request-info"

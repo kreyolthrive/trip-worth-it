@@ -12,7 +12,7 @@ const quickFilters = [
   { label: "Shopping", value: "shopping local finds" },
 ];
 
-function applyDiscoveryFilter(value: string) {
+function applyDiscoveryFilter(value: string, county: "all" | "miami-dade" | "broward") {
   const normalize = (text: string) =>
     text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const normalized = normalize(value);
@@ -24,7 +24,9 @@ function applyDiscoveryFilter(value: string) {
 
   cards.forEach((card) => {
     const searchable = normalize(card.dataset.discoverySearch ?? "");
-    const visible = !normalized || searchable.includes(normalized);
+    const matchingText = !normalized || searchable.includes(normalized);
+    const matchingCounty = county === "all" || (county === "miami-dade" ? card.dataset.countyMiamiDade === "true" : card.dataset.countyBroward === "true");
+    const visible = matchingText && matchingCounty;
     card.hidden = !visible;
     if (visible) visibleCount += 1;
   });
@@ -44,16 +46,17 @@ function applyDiscoveryFilter(value: string) {
 export default function MiamiDiscoverySearch() {
   const [query, setQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState("");
+  const [county, setCounty] = useState<"all" | "miami-dade" | "broward">("all");
   const [resultCount, setResultCount] = useState<number | null>(null);
 
   const status = useMemo(() => {
-    if (resultCount === null) return "Search Miami businesses and experiences";
+    if (resultCount === null) return "Search Miami-Dade and Broward businesses and experiences";
     if (resultCount === 0) return "No matches yet—try another category";
     return `${resultCount} local ${resultCount === 1 ? "match" : "matches"}`;
   }, [resultCount]);
 
   function runSearch(value: string, shouldScroll = true) {
-    const count = applyDiscoveryFilter(value);
+    const count = applyDiscoveryFilter(value, county);
     setResultCount(count);
 
     if (shouldScroll && count > 0) {
@@ -67,6 +70,15 @@ export default function MiamiDiscoverySearch() {
     event.preventDefault();
     setActiveFilter("");
     runSearch(query);
+  }
+
+  function handleCountyFilter(nextCounty: "all" | "miami-dade" | "broward") {
+    setCounty(nextCounty);
+    runSearchWithCounty(activeFilter || query, nextCounty);
+  }
+
+  function runSearchWithCounty(value: string, selectedCounty: "all" | "miami-dade" | "broward") {
+    setResultCount(applyDiscoveryFilter(value, selectedCounty));
   }
 
   function handleQuickFilter(value: string) {
@@ -116,6 +128,20 @@ export default function MiamiDiscoverySearch() {
         ))}
       </div>
 
+      <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Filter by service county">
+        <span className="text-xs font-bold text-white">Service area</span>
+        {([
+          ["all", "Both counties"],
+          ["miami-dade", "Miami-Dade"],
+          ["broward", "Broward"],
+        ] as const).map(([value, label]) => (
+          <button key={value} type="button" onClick={() => handleCountyFilter(value)}
+            aria-pressed={county === value}
+            className={`rounded-full border px-3 py-1.5 text-xs font-bold ${county === value ? "border-cyan-300 bg-cyan-300 text-slate-950" : "border-white/30 bg-white/10 text-white hover:bg-white/20"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
       <p className="mt-3 hidden px-1 text-xs font-semibold text-white/70 sm:block" aria-live="polite">
         {status}
       </p>

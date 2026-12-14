@@ -25,9 +25,10 @@ export async function POST(req:Request){
  try{user=await verifiedDriverUser();}catch{return noStore({error:"Authentication unavailable"},503);}
  if(!user)return unauthorized();
  let body:{acceptTerms?:boolean};
- try{body=await req.json();}catch{return noStore({error:"Invalid request"},400);}
+ try{body=await req.json();if(!body || typeof body!=="object" || Array.isArray(body))throw Error();}catch{return noStore({error:"Invalid request"},400);}
  const agreement=process.env.RLG_AMBASSADOR_TERMS_VERSION;
- if(body.acceptTerms!==true||!agreement)return noStore({error:"Current terms must be presented and accepted"},400);
+ const publishedTerms=process.env.RLG_AMBASSADOR_TERMS_URL;
+ if(body.acceptTerms!==true||!agreement||!publishedTerms?.startsWith("https://"))return noStore({error:"Current terms must be presented and accepted"},400);
  try{
   const id=await rlgService<string>("rpc/rlg_enroll_authenticated_driver",{method:"POST",body:{p_user_id:user.id,p_verified_email:user.email,p_agreement_version:agreement}});
   return noStore({ok:true,enrollmentId:id,status:"pending"},201);

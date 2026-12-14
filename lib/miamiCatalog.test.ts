@@ -17,5 +17,10 @@ describe("Miami business publication safeguards", () => {
     const names = miamiPublicCatalog.map(b=>b.name).join(" ");
     expect(names).not.toMatch(/Island Bites|QuickFix Phone|Fresh Line Barber|Magic City Tacos/);
     expect(getMiamiCatalogSections().flatMap(s=>s.listings)).toHaveLength(miamiPublicCatalog.length);
+    expect(miamiPublicCatalog).toHaveLength(25);
+    expect(getMiamiCatalogSections().some(section => section.id === "shopping-local-finds")).toBe(true);
+    for (const slug of ["miami-culinary-tours","food-tours-in-miami","leader-service","riverfront-gondola-tours","calusa-coffee-roasters","maggies-favorite"]) {
+      expect(miamiPublicCatalog.some(business => business.slug === slug)).toBe(true);
+    }
   });
 });

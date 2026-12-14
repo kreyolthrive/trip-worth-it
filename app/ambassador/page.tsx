@@ -1,0 +1,29 @@
+"use client";
+import Link from "next/link";
+import {useEffect,useState,type FormEvent} from "react";
+type Entry={id:string;entry_type:string;amount_cents:number;status:string;created_at:string};
+type Claim={id:string;source_event_key:string;status:string;created_at:string};
+type Account={enrolled:boolean;status?:string;agreementVersion?:string;balances?:{pendingCents:number;approvedCents:number;paidCents:number};ledger?:Entry[];claims?:Claim[]};
+const dollars=(n=0)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(n/100);
+export default function Ambassador(){
+ const [account,setAccount]=useState<Account|null>(null),[email,setEmail]=useState(""),[code,setCode]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false),[terms,setTerms]=useState(false);
+ async function refresh(){const r=await fetch("/api/ambassador",{cache:"no-store"});setAccount(r.ok?await r.json():null);}
+ useEffect(()=>{void refresh()},[]);
+ async function auth(action:"request"|"verify"|"signout",e?:FormEvent){e?.preventDefault();setBusy(true);setMessage("");
+  try{const r=await fetch("/api/ambassador/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,email,token:code})});const result=await r.json();if(!r.ok)throw Error(result.error||"Authentication failed");setMessage(result.message||"Account updated");await refresh();}
+  catch(e){setMessage(e instanceof Error?e.message:"Unable to authenticate");}finally{setBusy(false);}
+ }
+ async function enroll(){setBusy(true);setMessage("");try{const r=await fetch("/api/ambassador",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({acceptTerms:terms})});const d=await r.json();if(!r.ok)throw Error(d.error||"Enrollment unavailable");setMessage("Enrollment submitted for review.");await refresh();}catch(e){setMessage(e instanceof Error?e.message:"Enrollment unavailable");}finally{setBusy(false);}}
+ return <main className="min-h-screen bg-slate-50 px-4 py-10 text-slate-900"><div className="mx-auto max-w-4xl"><Link href="/miami" className="text-cyan-800">← Rider Local Guide</Link>
+ <h1 className="mt-5 text-3xl font-black">Driver Ambassador Rewards</h1><p className="mt-3 text-slate-600">For verified Miami-Dade and Broward drivers. Scans do not earn rewards. Campaign terms and payouts require approval.</p>
+ {message&&<p className="mt-5 rounded-xl bg-white p-3" role="status">{message}</p>}
+ {!account?<section className="mt-6 rounded-3xl border bg-white p-6"><h2 className="text-xl font-bold">Sign in with your verified driver email</h2>
+ <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={e=>auth("request",e)}><label className="flex-1">Email<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} className="mt-1 w-full rounded-xl border p-3"/></label><button disabled={busy} className="rounded-xl bg-slate-900 p-3 font-bold text-white">Send code</button></form>
+ <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={e=>auth("verify",e)}><label className="flex-1">Email verification code<input required inputMode="numeric" pattern="[0-9]{6,8}" value={code} onChange={e=>setCode(e.target.value)} className="mt-1 w-full rounded-xl border p-3"/></label><button disabled={busy} className="rounded-xl border p-3 font-bold">Verify</button></form></section>:
+ <><button onClick={()=>auth("signout")} className="mt-5 rounded-xl border bg-white px-4 py-2 text-sm">Sign out</button>
+ {!account.enrolled?<section className="mt-6 rounded-3xl border bg-white p-6"><h2 className="text-xl font-bold">Request enrollment</h2><p className="mt-2 text-sm text-slate-600">You must be an active registered driver. An approved program agreement must be presented before enrollment is enabled.</p><label className="mt-4 flex gap-3"><input type="checkbox" checked={terms} onChange={e=>setTerms(e.target.checked)}/>I accept the current Ambassador terms.</label><button disabled={!terms||busy} onClick={enroll} className="mt-4 rounded-xl bg-slate-900 p-3 font-bold text-white disabled:opacity-50">Submit for review</button></section>:
+ <><section className="mt-6 rounded-3xl border bg-white p-6"><h2 className="text-xl font-black capitalize">{account.status} enrollment</h2><p className="text-sm text-slate-500">Agreement: {account.agreementVersion||"unavailable"}</p></section>
+ <div className="mt-5 grid gap-3 sm:grid-cols-3">{([["Pending",account.balances?.pendingCents],["Payable / scheduled",account.balances?.approvedCents],["Paid",account.balances?.paidCents]] as const).map(([label,n])=><section className="rounded-2xl border bg-white p-5" key={label}><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-2xl font-black">{dollars(n)}</p></section>)}</div>
+ <section className="mt-5 overflow-x-auto rounded-3xl border bg-white p-5"><h2 className="text-xl font-bold">Reward transaction history</h2><table className="mt-4 w-full min-w-[560px] text-left text-sm"><thead><tr><th className="p-2">Date</th><th className="p-2">Entry</th><th className="p-2">Amount</th><th className="p-2">Status</th></tr></thead><tbody>{account.ledger?.map(e=><tr key={e.id}><td className="border-t p-2">{e.created_at.slice(0,10)}</td><td className="border-t p-2">{e.entry_type}</td><td className="border-t p-2">{dollars(e.amount_cents)}</td><td className="border-t p-2">{e.status}</td></tr>)}</tbody></table>{!account.ledger?.length&&<p className="mt-4 text-slate-500">No reward history yet.</p>}</section>
+ <section className="mt-5 rounded-3xl border bg-white p-5"><h2 className="text-xl font-bold">Claim review history</h2>{account.claims?.map(c=><p key={c.id} className="border-b py-3 text-sm">{c.created_at.slice(0,10)} · {c.status} · {c.source_event_key}</p>)}{!account.claims?.length&&<p className="mt-4 text-sm text-slate-500">No claims yet.</p>}</section></>}</>}</>}</div></main>;
+}

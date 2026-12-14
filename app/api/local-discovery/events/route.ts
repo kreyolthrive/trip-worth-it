@@ -29,7 +29,11 @@ export async function POST(request: Request) {
 
   try {
     const result = await appendLocalDiscoveryEvent(event);
-    return Response.json({ ok: true, mode: result.mode });
+    if (result.mode !== "supabase") {
+      // A JSON-file fallback is not durable across serverless instances.
+      return jsonError("Durable tracking is unavailable. Event was not confirmed.", 503);
+    }
+    return Response.json({ ok: true, mode: "supabase" });
   } catch (error) {
     console.error("[local-discovery:event:storage-failed]", error);
     return jsonError("Event was not recorded. Please retry.", 503);

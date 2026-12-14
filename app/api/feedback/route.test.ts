@@ -26,7 +26,7 @@ describe("public passenger feedback API", () => {
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ok:true});
   const [url,options] = vi.mocked(fetch).mock.calls[0];
-  expect(String(url)).toEndWith("/rest/v1/rpc/rlg_submit_passenger_feedback");
+  expect(String(url).endsWith("/rest/v1/rpc/rlg_submit_passenger_feedback")).toBe(true);
   const submitted = JSON.parse(String(options?.body));
   expect(submitted.p_useful).toBe(true);
   expect(submitted.p_easy_to_use).toBe(false);

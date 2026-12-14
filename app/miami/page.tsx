@@ -1,5 +1,6 @@
 import TrackedOutboundLink from "@/components/TrackedOutboundLink";
-import { miamiPublicCatalog, getMiamiCatalogSections } from "@/lib/miamiCatalog";
+import { miamiPublicCatalog, getMiamiCatalogSections, getPublicListingStatus } from "@/lib/miamiCatalog";
+import { getCuratedCatalogSections } from "@/lib/curatedCatalog";
 import MiamiDiscoverySearch from "@/components/MiamiDiscoverySearch";
 import BusinessActionTracker from "@/components/BusinessActionTracker";
 import BusinessMediaGallery from "@/components/BusinessMediaGallery";
@@ -53,6 +54,8 @@ type BusinessListing = BusinessMedia & {
   cta: string;
   href: string;
   tone?: string;
+  pilotStatus?: "participating" | "unclaimed" | "sponsored";
+  directoryRole?: "landmark" | "local";
 };
 
 type ListingSection = {
@@ -91,13 +94,11 @@ const featuredBusinesses: FeaturedBusiness[] = miamiPublicCatalog
   .filter((business) => ["the-compere-touch", "versailles-restaurant", "panther-coffee-wynwood"].includes(business.slug))
   .map((business) => ({
     ...business,
-    offer: business.offer ?? "Independent public directory listing — not a pilot partner",
+    offer: business.offer ?? "Independent listing · no approved promotion",
   }));
-const listingSections: ListingSection[] = getMiamiCatalogSections().map((section) => ({
-  ...section,
-  listings: section.listings,
-}));
-const leadTargets = listingSections.flatMap((section) =>
+const allListingSections: ListingSection[] = getMiamiCatalogSections();
+const curatedListingSections: ListingSection[] = getCuratedCatalogSections();
+const leadTargets = allListingSections.flatMap((section) =>
   section.listings.filter((listing) => listing.slug === "the-compere-touch").map((listing) => ({
     businessSlug: listing.slug, businessName: listing.name, category: section.title,
   }))
@@ -551,7 +552,7 @@ function ListingCard({
             <p className="text-slate-500">{listing.listingType === "regional_provider" ? "Regional service provider" : "Local business or attraction"}</p>
           </div>
         ) : null}
-        {listing.slug !== "the-compere-touch" ? <p className="mt-2 text-xs font-semibold text-slate-500">Independent public listing · not a pilot partner</p> : null}
+        <p className="mt-2 text-xs font-semibold text-slate-500">{getPublicListingStatus({pilotStatus: listing.pilotStatus ?? "unclaimed"})}</p>
 
         {listing.offer ? (
           <p className="mt-4 rounded-2xl bg-cyan-50 px-3 py-2 text-sm font-black leading-5 text-cyan-950">
@@ -586,7 +587,10 @@ function ListingCard({
   );
 }
 
-export default function MiamiPage() {
+export default async function MiamiPage({ searchParams }: { searchParams: Promise<{view?: string}> }) {
+  const { view } = await searchParams;
+  const fullDirectory = view === "all";
+  const listingSections = fullDirectory ? allListingSections : curatedListingSections;
   return (
     <main className="min-h-screen overflow-x-clip bg-[#f4f7fb] text-slate-950">
       <Suspense fallback={null}>
@@ -616,7 +620,7 @@ export default function MiamiPage() {
             <div>
               <p className="text-[9px] font-black uppercase tracking-[0.14em] text-cyan-700 sm:text-[11px] sm:tracking-[0.22em]">
                 <span className="sm:hidden">Rider Local Guide</span>
-                <span className="hidden sm:inline">Miami Rider Local Guide</span>
+                <span className="hidden sm:inline">Miami-Dade & Broward Rider Local Guide</span>
               </p>
               <p className="mt-1 hidden text-xs font-semibold text-slate-500 sm:block">
                 Curated local discovery pilot
@@ -665,18 +669,25 @@ export default function MiamiPage() {
               </div>
 
               <h1 className="text-[2.05rem] font-black leading-[0.96] tracking-[-0.05em] text-white drop-shadow-2xl sm:mt-5 sm:text-6xl lg:text-7xl">
-                Discover Miami while you ride.
+                Explore Miami-Dade & Broward while you ride.
               </h1>
 
               <p className="mt-3 max-w-2xl text-sm font-medium leading-6 text-white/85 drop-shadow-lg sm:mt-5 sm:text-xl sm:leading-7">
-                Discover real businesses and regional service providers across Miami-Dade and Broward. Independent listings are not pilot partners; special offers require approval.
+                Discover useful local businesses, experiences, and services across Miami-Dade and Broward County. Find places worth visiting, services worth knowing, and local businesses worth supporting—all while you ride.
               </p>
 
             </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 pt-6"><p className="rounded-xl border border-cyan-200 bg-cyan-50 p-3 text-sm font-semibold text-slate-800">Directory listings use publicly available business information. Businesses marked as independent listings are not sponsors or participating pilot partners. Check details with each business before visiting.</p><MiamiDiscoverySearch /></section>
+      <section className="mx-auto max-w-6xl px-4 pt-6"><p className="rounded-xl border border-cyan-200 bg-cyan-50 p-3 text-sm font-semibold text-slate-800">Independent listings are not pilot partners; special offers require approval. Check operating details with each business before visiting.</p><MiamiDiscoverySearch fullDirectory={fullDirectory} /></section>
+
+      <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <p className="text-sm font-semibold text-slate-700">{fullDirectory ? "Viewing all real, independent directory listings across both counties." : "A selective preview: a few useful places in each category, not a crowded catalog."}</p>
+          <a href={fullDirectory ? "/miami" : "/miami?view=all"} className="inline-flex rounded-full bg-slate-950 px-4 py-2 text-xs font-black text-white hover:bg-slate-800">{fullDirectory ? "Back to curated picks" : "Explore the full directory"}</a>
+        </div>
+      </div>
 
       <section id="categories" className="scroll-mt-6">
         <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
@@ -721,8 +732,7 @@ export default function MiamiPage() {
               </h2>
             </div>
             <p className="max-w-md text-sm font-medium leading-6 text-slate-500">
-              Businesses can appear here with their logo, cover image, video, offer,
-              and call-to-action.
+              Selected rider destinations and local services. Independent listings are not participating partners.
             </p>
           </div>
 

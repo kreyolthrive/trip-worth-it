@@ -32,7 +32,7 @@ export async function resolvePlacementToken(token:string):Promise<VerifiedPlacem
  const placement=placements[0];
  if(!placement || placement.status!=="active")return null;
  const now=new Date().toISOString();
- const assignments=await read<Assignment>("rlg_vehicle_assignments",`select=id,placement_id,driver_id,status,valid_from,valid_until&placement_id=eq.${placement.id}&status=eq.active&valid_from=lte.${encodeURIComponent(now)}&limit=2`);
+ const assignments=await read<Assignment>("rlg_vehicle_assignments",`select=id,placement_id,driver_id,status,valid_from,valid_until&placement_id=eq.${placement.id}&status=eq.active&valid_from=lte.${encodeURIComponent(now)}&or=(valid_until.is.null,valid_until.gt.${encodeURIComponent(now)})&limit=2`);
  if(assignments.length!==1)return null;
  const assignment=assignments[0];
  if(!isPlacementUsable(placement,assignment))return null;

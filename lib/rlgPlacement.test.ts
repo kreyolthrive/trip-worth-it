@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createPlacementToken, hashPlacementToken, issuePlacementProof, verifyPlacementProof,
-  isPlacementUsable, safeBusinessDestination, isQualifiedVisit,
+  isPlacementUsable, safeBusinessDestination, isQualifiedVisit, placementEventKey,
 } from "./rlgPlacement";
 
 describe("RLG placement security primitives", () => {
@@ -33,6 +33,18 @@ describe("RLG placement security primitives", () => {
     expect(safeBusinessDestination("javascript:alert(1)", ["example.com"])).toBeNull();
     expect(safeBusinessDestination("https://evil.example", ["example.com"])).toBeNull();
     expect(safeBusinessDestination("https://example.com/path", ["example.com"])?.hostname).toBe("example.com");
+  });
+  it("uses deterministic keys to deduplicate the same signed visit, without confusing separate destinations", () => {
+    const proof = "signed-qa-proof";
+    const scan = placementEventKey(proof, "raw_scan");
+    const click = placementEventKey(proof, "business_action_click", "local-restaurant");
+    expect(scan).toMatch(/^placement:raw_scan:[a-f0-9]{64}$/);
+    expect(click).toMatch(/^placement:business_action_click:[a-f0-9]{64}$/);
+    expect(placementEventKey(proof, "raw_scan")).toBe(scan);
+    expect(placementEventKey(proof, "business_action_click", "local-restaurant")).toBe(click);
+    expect(placementEventKey(proof, "business_action_click", "local-barber")).not.toBe(click);
+    expect(placementEventKey("different-visit", "raw_scan")).not.toBe(scan);
+    expect(() => placementEventKey(proof, "business_action_click")).toThrow();
   });
   it("distinguishes a qualified visit from a raw scan", () => {
     expect(isQualifiedVisit({pageVisibleMs:6000, interacted:true})).toBe(true);

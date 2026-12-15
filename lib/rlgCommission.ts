@@ -20,12 +20,12 @@ export function calculateConnectCommission(agreement:ApprovedCommissionAgreement
  if(!agreementVersion.trim()||!agreementAcceptedAt.trim()||!Number.isFinite(Date.parse(agreementAcceptedAt)))throw Error("An accepted agreement is required");
  if(!/^acct_[A-Za-z0-9]+$/.test(connectedAccountId))throw Error("A connected account is required");
  // Avoid floating-point math and unsafe multiplication for large amounts.
- const platformCommissionCents=Number((BigInt(grossCents)*BigInt(commissionBps)+5000n)/10000n);
+ const platformCommissionCents=Number((BigInt(grossCents)*BigInt(commissionBps)+BigInt(5000))/BigInt(10000));
  return {grossCents,platformCommissionCents,merchantPreProcessingCents:grossCents-platformCommissionCents,currency};
 }
 export function refundCommissionReversal(commissionCents:number,grossCents:number,refundedCents:number):number {
  if(![commissionCents,grossCents,refundedCents].every(Number.isSafeInteger)
  || grossCents<=0||refundedCents<0||refundedCents>grossCents||commissionCents<0||commissionCents>grossCents)
  throw Error("Invalid refund");
- return Number((BigInt(commissionCents)*BigInt(refundedCents)+BigInt(grossCents)/2n)/BigInt(grossCents));
+ return Number((BigInt(commissionCents)*BigInt(refundedCents)+BigInt(grossCents)/BigInt(2))/BigInt(grossCents));
 }

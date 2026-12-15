@@ -39,24 +39,42 @@ for each row execute function public.rlg_guard_vehicle_assignment_history();
 -- authorize another driver, campaign, or ended assignment. This pilot is QA only.
 create or replace function public.rlg_guard_placement_event_authority()
 returns trigger language plpgsql set search_path=public,pg_temp as $rlg$
+declare
+ v_placement public.rlg_vehicle_placements%rowtype;
+ v_assignment public.rlg_vehicle_assignments%rowtype;
+ v_driver public.drivers%rowtype;
 begin
-  if new.is_qa is distinct from true or new.test_run_id is null or
-    not exists (
-      select 1 from public.rlg_vehicle_placements p
-      join public.rlg_vehicle_assignments a on a.placement_id=p.id
-      join public.drivers d on d.id=a.driver_id
-      where p.id=new.placement_id and a.id=new.assignment_id
-       and d.id=new.driver_id and p.campaign_code=new.campaign_code
-       and p.status='active' and a.status='active' and d.status='active'
-       and a.valid_from<=statement_timestamp()
-       and (a.valid_until is null or a.valid_until>statement_timestamp())
-    ) then raise exception 'Placement event authority not valid'; end if;
-  if new.event_type='business_action_click' and
-    (new.business_slug is null or not exists (
+ if new.is_qa is distinct from true or new.test_run_id is null then
+   raise exception 'Only isolated QA placement events are permitted';
+ end if;
+ -- Lock in the same order as the operator RPC (placement then assignment).
+ -- The locks serialize evidence recording with revocation/reassignment.
+ select * into v_placement from public.rlg_vehicle_placements
+  where id=new.placement_id for share;
+ if v_placement.id is null or v_placement.status<>'active' or
+    v_placement.campaign_code<>new.campaign_code then
+   raise exception 'Placement inactive or campaign mismatch';
+ end if;
+ select * into v_assignment from public.rlg_vehicle_assignments
+  where id=new.assignment_id and placement_id=v_placement.id for share;
+ if v_assignment.id is null or v_assignment.driver_id<>new.driver_id or
+    v_assignment.status<>'active' or
+    v_assignment.valid_from>statement_timestamp() or
+    (v_assignment.valid_until is not null and
+     v_assignment.valid_until<=statement_timestamp()) then
+   raise exception 'Placement assignment no longer authoritative';
+ end if;
+ select * into v_driver from public.drivers where id=new.driver_id for share;
+ if v_driver.id is null or v_driver.status<>'active' then
+   raise exception 'Driver no longer active';
+ end if;
+ if new.event_type='business_action_click' and
+   (new.business_slug is null or not exists(
       select 1 from public.rlg_businesses b
-      where b.slug=new.business_slug and b.is_active=true
-    )) then raise exception 'Business action must reference an active listing'; end if;
-  return new;
+      where b.slug=new.business_slug and b.is_active=true)) then
+   raise exception 'Business action requires an active listing';
+ end if;
+ return new;
 end $rlg$;
 drop trigger if exists rlg_placement_event_authority_guard on public.rlg_placement_events;
 create trigger rlg_placement_event_authority_guard before insert

@@ -1,5 +1,5 @@
 import "server-only";
-import { hashPlacementToken, isPlacementUsable, issuePlacementProof, verifyPlacementProof, placementEventKey } from "@/lib/rlgPlacement";
+import { hashPlacementToken, isPlacementUsable, issuePlacementProof, verifyPlacementProof } from "@/lib/rlgPlacement";
 
 type Placement = { id:string;status:"active"|"suspended"|"revoked";campaign_code:string };
 type Assignment = { id:string;placement_id:string;driver_id:string;status:"active"|"ended"|"suspended"|"revoked";valid_from:string;valid_until:string|null };

@@ -18,6 +18,17 @@ export function placementEventKey(
       (businessSlug || "")).digest("hex");
 }
 
+/** QA scan counter: repeated requests to the same assigned QR within one five-minute
+ * window produce one event. This is abuse suppression, not unique-passenger counting. */
+export function placementScanWindowKey(token: string, assignmentId: string, now = Date.now()): string {
+  const tokenHash = hashPlacementToken(token);
+  if (!/^[0-9a-f-]{36}$/i.test(assignmentId) || !Number.isSafeInteger(now) || now < 0)
+    throw new Error("Invalid placement scan context");
+  const bucket = Math.floor(now / 300000);
+  return "placement:raw_scan:" +
+    createHash("sha256").update(tokenHash + ":" + assignmentId + ":" + bucket).digest("hex");
+}
+
 export type PlacementState = "active" | "suspended" | "revoked";
 export type AssignmentState = "active" | "ended" | "suspended" | "revoked";
 

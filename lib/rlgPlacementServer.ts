@@ -13,7 +13,7 @@ function config() {
  const productionRef=process.env.RLG_PRODUCTION_SUPABASE_REF;
  const url=process.env.SUPABASE_URL?.trim().replace(/\/$/,"");
  const key=process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
- if(!url||!key||!previewRef||!productionRef||previewRef===productionRef||
+ if(!url||!key||!previewRef||!productionRef||previewRef===productionRef||previewRef==="rodtivwdexjxkdgjgpbl"||
  !/^[a-z0-9]{20}$/.test(previewRef)||!/^[a-z0-9]{20}$/.test(productionRef)||
  new URL(url).hostname!==`${previewRef}.supabase.co`)throw Error("Isolated Rider Local Guide preview database is required");
  return {url,key};

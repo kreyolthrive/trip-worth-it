@@ -59,7 +59,7 @@ export async function GET(
   const proofKey = process.env.RLG_PROOF_SIGNING_KEY;
   const proof = !previewPlacementPilot && proofKey && proofKey.length >= 32 ? issueOutboundProof(listing.slug, driverSlug, destination.origin, proofKey) : null;
 
-  if (supabaseUrl && key) {
+  if (!previewPlacementPilot && supabaseUrl && key) {
     try {
       const response = await fetch(supabaseUrl.replace(/\/$/, "") + "/rest/v1/pilot_events", {
         method: "POST",

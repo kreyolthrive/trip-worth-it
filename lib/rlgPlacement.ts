@@ -3,6 +3,21 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 export const PLACEMENT_EVENTS = ["raw_scan", "qualified_visit", "listing_view", "business_action_click"] as const;
 export type PlacementEventType = (typeof PLACEMENT_EVENTS)[number];
 
+/** Deduplicates a signed visit's scan and each business outbound action. */
+export function placementEventKey(
+  signedProof: string,
+  eventType: "raw_scan" | "business_action_click",
+  businessSlug?: string
+): string {
+  if (!signedProof || signedProof.length > 2048 ||
+      (eventType === "business_action_click" && !businessSlug)) {
+    throw new Error("Invalid placement event context");
+  }
+  return "placement:" + eventType + ":" +
+    createHash("sha256").update(signedProof + "\n" + eventType + "\n" +
+      (businessSlug || "")).digest("hex");
+}
+
 export type PlacementState = "active" | "suspended" | "revoked";
 export type AssignmentState = "active" | "ended" | "suspended" | "revoked";
 

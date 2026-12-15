@@ -50,11 +50,14 @@ export async function GET(
   }
 
   const driver = request.nextUrl.searchParams.get("driver") ?? "";
-  const driverSlug = /^[a-z0-9][a-z0-9-]{0,79}$/i.test(driver) ? driver : "";
+  const previewPlacementPilot = process.env.RLG_ENVIRONMENT === "preview" && process.env.VERCEL_ENV !== "production";
+  // Retain legacy public click telemetry, but suppress client-claimed driver identity
+  // and legacy referral proofs in the placement preview. These are not rewards evidence.
+  const driverSlug = !previewPlacementPilot && /^[a-z0-9][a-z0-9-]{0,79}$/i.test(driver) ? driver : "";
   const supabaseUrl = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const proofKey = process.env.RLG_PROOF_SIGNING_KEY;
-  const proof = proofKey && proofKey.length >= 32 ? issueOutboundProof(listing.slug, driverSlug, destination.origin, proofKey) : null;
+  const proof = !previewPlacementPilot && proofKey && proofKey.length >= 32 ? issueOutboundProof(listing.slug, driverSlug, destination.origin, proofKey) : null;
 
   if (supabaseUrl && key) {
     try {

@@ -54,12 +54,16 @@ export function mintPlacementCookie(v:VerifiedPlacement):string {
  if(!secret||secret.length<32)throw Error("Signing is not configured");
  return issuePlacementProof({...v,expiresAt:Date.now()+TTL_MS},secret);
 }
-export async function recordPlacementEvent(v:VerifiedPlacement,eventType:"raw_scan"|"business_action_click",businessSlug?:string):Promise<void>{
+export async function recordPlacementEvent(v:VerifiedPlacement,eventType:"raw_scan"|"business_action_click",businessSlug?:string,idempotencyKey?:string):Promise<void>{
+ if(process.env.VERCEL_ENV==="production" || process.env.RLG_ENVIRONMENT!=="preview")throw Error("Placement event writes are preview-only");
+ const qaRun=process.env.RLG_PLACEMENT_QA_RUN_ID;
+ if(!qaRun || !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(qaRun))throw Error("A valid QA run identifier is required");
+ if(businessSlug && !/^[a-z0-9][a-z0-9-]{0,99}$/.test(businessSlug))throw Error("Invalid business identifier");
  const {url,key}=config();
  const response=await fetch(url+"/rest/v1/rlg_placement_events",{method:"POST",headers:{apikey:key,Authorization:`Bearer ${key}`,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({
   placement_id:v.placementId,assignment_id:v.assignmentId,driver_id:v.driverId,campaign_code:v.campaignCode,
-  event_type:eventType,business_slug:businessSlug||null,idempotency_key:`placement:${eventType}:${randomUUID()}`,
-  is_qa:true,test_run_id:process.env.RLG_PLACEMENT_QA_RUN_ID||null,
+  event_type:eventType,business_slug:businessSlug||null,idempotency_key:idempotencyKey ?? `placement:${eventType}:${randomUUID()}`,
+  is_qa:true,test_run_id:qaRun,
   metadata:{source:"verified_server_placement",environment:"preview"}
  }),cache:"no-store",signal:AbortSignal.timeout(3500)});
  if(!response.ok)throw Error("Placement event persistence failed");

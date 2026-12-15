@@ -145,3 +145,66 @@ The connected Rider Local Guide project `rodtivwdexjxkdgjgpbl` is active. Read-o
 6. Source-level checks do not substitute for passing CI, TypeScript/lint/build, route tests, security tests or full QA migration replay. No runtime tests have passed in this continuation.
 
 **NO GO:** Keep PR #10 draft, stacked on PR #9. No merge, deployment, production settings, payments, payouts, or live Rider Local Guide database writes.
+
+
+## Independent QR Attribution Security and Verification Review — December 15, 2026 (continuation)
+
+**Scope:** This is a source review plus read-only inspection of existing Rider Local Guide Supabase and GitHub Actions. Not a passed security assessment, production acceptance, or successful migration replay.
+
+### Current GitHub state
+
+- PR #9 remains draft and unmerged at `1bbab054d9b653e5037c6233c2db457aafe39b4a`; PR #10 remains draft, stacked on PR #9.
+- PR #10 now has tests for raw scan deduplication and route-level mocked behavior (QR redirect, revoked attribution, forged `driver` query, missing cookie, unknown business, and QA operator isolation); contract tests cover server-side DB checks.
+- GitHub Actions run `49668928086` failed with job `152987520310` and **no recorded steps or logs**. No passing CI evidence. The environment executing this review cannot resolve github.com for git clone, and does not have the repository's Next/Vitest dependencies; `npm ci`, `npm test`, `npm run lint`, `npx tsc --noEmit`, and `npm run build` are **not demonstrated passing**. Do not claim runtime tests passed.
+
+### Database isolation blocker (measured cost, no charge accepted)
+
+- Read-only inspection of main project `rodtivwdexjxkdgjgpbl` confirms `drivers` and `rlg_businesses` columns and migration history ending `20260823153000`. Neither new placement migration is applied; there are **zero** Supabase development branches.
+- A proposed isolated branch `rlg-pr10-qa-20261215` requires cost confirmation. Supabase quoted **$0.01344 per hour**. The user has **not** explicitly agreed to this paid rate; no cost confirmation or branch creation took place. The established Rider Local Guide main project was not modified.
+- An isolated Postgres runtime, Docker daemon, CLI, or source checkout with package dependencies is not available in this session. Therefore migration compilation, trigger execution, event persistence, and the following lifecycle assertions remain **unexecuted**.
+
+### QA migration acceptance matrix (to run only on isolated preview)
+
+| Scenario | Required outcome |
+| --- | --- |
+| Issue QA token to approved, active driver | Unique hashed token, one active placement and assignment; no clear token in database |
+| Issue to inactive/unknown driver | Reject atomically, no placement or audit entry |
+| Replay an issuance request UUID | Reject, no second placement or assignment |
+| Reassign to a different active driver | Close old assignment once; new active assignment; prior signed proof invalid on revalidation |
+| Overlapping assignments | Reject by overlap trigger and active unique index |
+| Revoke active placement | Close current assignment, revoke placement, preserve earlier assignment and event history |
+| Replay revoke/reassign | Reject; no modified audit history |
+| Attempt to alter closed assignment | Reject by immutable-history trigger |
+| Attempt event INSERT against revoked/ended assignment | Reject by DB guard, including concurrent revoke |
+| Attempt event UPDATE/DELETE | Reject: evidence is append-only |
+| Duplicate scan within five-minute QA bucket | Exactly one raw-scan row per placement/assignment/bucket; **not** per passenger |
+| Duplicate signed-proof business action | Exactly one action row for identical proof + business; differing valid contexts yield distinct rows |
+| Client-supplied driver query | No verified attribution, paid conversion, commission, or reward |
+| Public/anon DB access to placement tables | Denied by grants + RLS |
+| QA records in production revenue reports | Excluded |
+| Business outbound redirect after assignment revoked | Free navigation still works, but no verified event persisted |
+| Signed proof tampering and expiry | Rejected before event attribution |
+
+The **above are required tests, not passed results**.
+
+### Security findings
+
+**S1 (closed in source, verification pending):** Preview service-role access now refuses the known main project reference explicitly, as well as non-preview deployments and mismatched preview/production refs. Main project remains untouched.
+
+**S2 (closed in source, verification pending):** QA event insertion uses locked placement, assignment, and driver rows before accepting evidence, reducing a concurrent revoke/insert race. Postgres locking and full migration-chain execution must be tested on a real disposable DB.
+
+**S3 (closed in source, verification pending):** The server uses only opaque hashes to look up QR tokens. Browser-supplied `driver` parameters cannot become verified attribution in the new preview route.
+
+**S4 (closed in source, verification pending):** Five-minute QR scan dedupe and signed-visit business-action dedupe use DB-unique keys. This limits repeated requests, but one QR can be scanned by multiple passengers and should **not** be represented as unique visitors.
+
+**S5 (pending, high):** The authorized operator interface uses HTTP Basic credentials and a common environment-derived actor. Replace with named SSO/RBAC and per-action approvals before field placement or commercially consequential use. Preserve origin and CSRF protections.
+
+**S6 (pending, high):** The public listing remains curated/hardcoded in `/miami`. Verified publication evidence and business source reconciliation do not yet drive every displayed listing. Do not assert that all catalog listings meet the new database publication gate.
+
+**S7 (pending, high):** No real unique-passenger / qualified-visit verifier exists. A click or scan is not a confirmed lead, a sale, or a driver reward; revenue and rewards remain disabled.
+
+**S8 (pending, medium):** Signed proof is a 15-minute bearer correlation cookie. Its possession does not establish physical vehicle presence. It must not be exposed in URLs or logs. HTTP-only, Secure, SameSite, no-referrer are enabled for the preview journey.
+
+**S9 (pending, high):** No end-to-end database test or CI run has passed. Do not merge PR #9 or #10, deploy, or distribute pilot QR stickers until migrations, RLS, historical-event preservation, scanning, attribution revocation, and duplicate events are verified on an isolated preview.
+
+**Release disposition:** **NO GO**. No hosted Supabase writes, payment, payout, production configuration, merge, or deployment in this continuation.

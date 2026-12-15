@@ -117,3 +117,31 @@ This matrix is a target contract, not a claim that current policies implement it
 7. Vercel Preview env audit confirming all Supabase URL/ref and signing/internal credentials point only to the dedicated Preview environment.
 
 **Current conclusion: NOT READY — implementation incomplete.** This review is a gap register and dependency contract only; it does not substitute for implementation or executable evidence.
+
+
+## December 15 continuation — source-implemented placement journey, acceptance still withheld
+
+### Authoritative read-only database evidence
+
+The connected Rider Local Guide project `rodtivwdexjxkdgjgpbl` is active. Read-only `information_schema.columns` and `pg_class` queries confirm the existing `drivers`, `rlg_businesses`, and `pilot_events` tables and their RLS-enabled status. The new `rlg_vehicle_placements`, `rlg_vehicle_assignments`, and `rlg_placement_events` tables do **not** exist in this database. `list_migrations` reports through `20260823153000_rlg_stripe_settlement_control` only. **No migration has been applied.**
+
+### Branch implementation
+
+- `app/p/[token]/route.ts`: preview-only opaque QR route, server-side hashed token lookup and currently valid driver assignment, no driver slug in destination, 15-minute signed HttpOnly cookie with strict navigation privacy headers.
+- `lib/rlgPlacementServer.ts`: server-only restricted table lookups, current active placement/assignment/driver checks on both initial QR resolution and later attribution proof use. A runtime environment gate requires a configured dedicated Supabase preview reference distinct from production; event writes require a QA-run UUID, cannot write in Vercel production, and mark events as QA.
+- `app/go/[businessSlug]/route.ts`: revalidates current placement proof before preview `business_action_click` event ingestion. Retains open public catalog navigation but does not trust a `?driver=` query or issue legacy attribution proofs in placement preview. A click is not a sale or proof of website arrival.
+- `app/d/[driverSlug]/route.ts`: old slug redirects remain navigable without emitting an authenticated scan or forwarding driver identity in placement preview. This is not a vehicle QR.
+- `app/api/business-actions/route.ts`, `app/api/pilot-events/route.ts`: legacy public ingestion now returns preview-only non-recorded responses rather than invoking monetization-capable RPCs or creating untrusted driver referrals.
+- `app/api/discovery/recommendations/route.ts`: retains public recommendations but skips legacy driver-linked impression writes during the placement preview.
+- `lib/rlgPlacementIntegration.test.ts`: new static integration-contract tests; **authored but not demonstrated passing**. Original pure-helper tests remain. No Supabase preview runtime tests executed.
+
+### Security and acceptance limitations
+
+1. PR #9 migration must be corrected before preview application: immutable assignment history, public-safe listing evidence projection, complete event taxonomy, source constraints, SQL RLS/grants and publication semantics.
+2. No independent isolated Rider Local Guide Supabase preview project or signing key has been verified. The connected `rodtivwdexjxkdgjgpbl` is the existing project and is not a disposable test environment.
+3. The current signed cookie is a correlation/attribution proof, **not** evidence of unique visitor, real physical vehicle presence, a conversion, or a qualified reward. No payout or commission can be earned from scan/click.
+4. Event insertion currently generates a fresh UUID per call; durable deduplication, replay handling, rate limiting, atomic assignment/event authority and QA exclusion from reports need verified database integration tests.
+5. Driver-approved membership beyond `drivers.status='active'`, administrative placement issuance, revocation and reassignment, qualified-visit proof, placement publication gate and financial fail-closed DB controls remain outstanding.
+6. Source-level checks do not substitute for passing CI, TypeScript/lint/build, route tests, security tests or full QA migration replay. No runtime tests have passed in this continuation.
+
+**NO GO:** Keep PR #10 draft, stacked on PR #9. No merge, deployment, production settings, payments, payouts, or live Rider Local Guide database writes.

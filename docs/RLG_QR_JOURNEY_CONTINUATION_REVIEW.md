@@ -208,3 +208,16 @@ The **above are required tests, not passed results**.
 **S9 (pending, high):** No end-to-end database test or CI run has passed. Do not merge PR #9 or #10, deploy, or distribute pilot QR stickers until migrations, RLS, historical-event preservation, scanning, attribution revocation, and duplicate events are verified on an isolated preview.
 
 **Release disposition:** **NO GO**. No hosted Supabase writes, payment, payout, production configuration, merge, or deployment in this continuation.
+
+
+### Final source-check checkpoint — 2026-12-15
+
+- Corrected the `/go/[businessSlug]` event-key import and required a signed proof cookie before invoking revalidation. This preserves free outbound browsing without granting verification to unsigned traffic.
+- Preview placement resolution now requires `metadata.qa_only === true`; the `/p/[token]` route uses stable five-minute scan keys and outbound business events use signed-cookie-and-business-specific idempotency keys.
+- A hard-coded main Rider Local Guide project exclusion was added to the preview database guard (`rodtivwdexjxkdgjgpbl`). This is defense-in-depth, not a replacement for separately managed environment secrets.
+- Added mocked route tests: `app/p/[token]/route.test.ts`, `app/go/[businessSlug]/route.test.ts`, and `app/internal/api/placements/route.test.ts`. Expanded Vitest route discovery. These test suites **have not run** because GitHub Actions jobs return failed with `steps:null`, and this local runtime lacks a checkout/dependencies and cannot reach GitHub.
+- A read-only source consistency check inspected 12 relevant files and passed **18 of 18 authored assertions** for expected security controls. This is static verification only, not an executed test suite, compilation, SQL parser validation or independent penetration test.
+- Supabase required cost confirmation before creating isolated QA branch. Quoted compute cost: **$0.01344/hour**. No user approval of that rate, no cost confirmation, no branch creation, and no migrations or QA data writes.
+- To finish acceptance: first approve the billed isolated Supabase branch; then replay migration chain on the new project ref, run the issuance/replacement/revoke/historical-evidence matrix and concurrency checks, and run working CI build, lint, typecheck and route tests. Do not run migrations on current main project.
+
+**Independent release review: NO-GO** until above acceptance gates pass. The code review does not approve production use of Basic operator authentication, paid placement, rewards or commissions.

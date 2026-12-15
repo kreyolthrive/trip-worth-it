@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { miamiPublicCatalog } from "@/lib/miamiCatalog";
 import { issueOutboundProof } from "@/lib/rlgProof";
+import { PLACEMENT_COOKIE, revalidatePlacementProof, recordPlacementEvent } from "@/lib/rlgPlacementServer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,6 +29,24 @@ export async function GET(
     if (destination.protocol !== "https:" || !destination.hostname) throw new Error("Unsafe destination");
   } catch {
     return NextResponse.json({ error: "Destination unavailable." }, { status: 503 });
+  }
+
+  // Verified vehicle attribution never comes from the browser's `driver` parameter.
+  // The signed, expiring HttpOnly proof must match the *current* assignment.
+  if (process.env.RLG_ENVIRONMENT === "preview" && process.env.VERCEL_ENV !== "production") {
+    try {
+      const verified = await revalidatePlacementProof(request.cookies.get(PLACEMENT_COOKIE)?.value);
+      if (verified) {
+        try {
+          await recordPlacementEvent(verified, "business_action_click", listing.slug);
+        } catch {
+          console.error("[rlg:placement] authoritative click not persisted");
+        }
+      }
+    } catch {
+      // A database error never upgrades legacy self-reported attribution.
+      console.error("[rlg:placement] attribution validation unavailable");
+    }
   }
 
   const driver = request.nextUrl.searchParams.get("driver") ?? "";

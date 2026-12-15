@@ -4,7 +4,7 @@ vi.mock("@/lib/miamiCatalog",()=>({miamiPublicCatalog:[{slug:"local-cafe",href:"
 vi.mock("@/lib/rlgProof",()=>({issueOutboundProof:vi.fn()}));
 vi.mock("@/lib/rlgPlacementServer",()=>({
  PLACEMENT_COOKIE:"rlg_verified_placement",revalidatePlacementProof:vi.fn(),
- recordPlacementEvent:vi.fn(),placementEventKey:vi.fn(()=> "placement:business_action_click:"+"f".repeat(64))
+ recordPlacementEvent:vi.fn()
 }));
 import {GET} from "./route";
 import {revalidatePlacementProof,recordPlacementEvent} from "@/lib/rlgPlacementServer";

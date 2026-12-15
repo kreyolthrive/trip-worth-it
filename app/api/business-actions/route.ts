@@ -161,6 +161,12 @@ export async function POST(request: Request) {
     );
     const metadata = cleanMetadata(body.metadata);
 
+    // The legacy RPC can create referrals and monetization events. Do not call it
+    // in the free placement preview; a client click is not a paid conversion.
+    if (process.env.RLG_ENVIRONMENT === "preview" && process.env.VERCEL_ENV !== "production") {
+      return NextResponse.json({ ok: true, recorded: false, attributionToken: null, reason: "legacy_financial_referral_disabled" }, { status: 202 });
+    }
+
     const { supabaseUrl, serviceRoleKey } =
       getSupabaseConfig();
 

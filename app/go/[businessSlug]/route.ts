@@ -36,10 +36,11 @@ export async function GET(
   // The signed, expiring HttpOnly proof must match the *current* assignment.
   if (process.env.RLG_ENVIRONMENT === "preview" && process.env.VERCEL_ENV !== "production") {
     try {
-      const verified = await revalidatePlacementProof(request.cookies.get(PLACEMENT_COOKIE)?.value);
+      const cookieProof = request.cookies.get(PLACEMENT_COOKIE)?.value;
+      const verified = cookieProof ? await revalidatePlacementProof(cookieProof) : null;
       if (verified) {
         try {
-          await recordPlacementEvent(verified, "business_action_click", listing.slug, placementEventKey(request.cookies.get(PLACEMENT_COOKIE)!.value, "business_action_click", listing.slug));
+          await recordPlacementEvent(verified, "business_action_click", listing.slug, placementEventKey(cookieProof!, "business_action_click", listing.slug));
         } catch {
           console.error("[rlg:placement] authoritative click not persisted");
         }

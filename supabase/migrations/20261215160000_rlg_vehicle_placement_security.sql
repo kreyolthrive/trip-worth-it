@@ -88,7 +88,7 @@ for each row execute function public.rlg_validate_vehicle_assignment_window();
 -- Assignment identifiers/approval evidence can never be rewritten. A current
 -- assignment may be closed exactly once; a closed assignment cannot be reopened.
 create or replace function public.rlg_guard_vehicle_assignment_history()
-returns trigger language plpgsql set search_path = public, pg_temp as $
+returns trigger language plpgsql set search_path = public, pg_temp as $$
 begin
   if tg_op <> 'UPDATE' then return new; end if;
   if old.status <> 'active' then
@@ -104,7 +104,7 @@ begin
     raise exception 'Assignment must close at a valid end time';
   end if;
   return new;
-end $;
+end $$;
 drop trigger if exists rlg_vehicle_assignment_history_guard on public.rlg_vehicle_assignments;
 create trigger rlg_vehicle_assignment_history_guard
 before update on public.rlg_vehicle_assignments
@@ -114,7 +114,7 @@ for each row execute function public.rlg_guard_vehicle_assignment_history();
 -- assignment, even if submitted using a service-role key. This is defensive
 -- validation, not proof that the QR was physically displayed in a vehicle.
 create or replace function public.rlg_validate_placement_event()
-returns trigger language plpgsql set search_path = public, pg_temp as $
+returns trigger language plpgsql set search_path = public, pg_temp as $$
 declare a public.rlg_vehicle_assignments%rowtype;
 declare p public.rlg_vehicle_placements%rowtype;
 begin
@@ -140,17 +140,17 @@ begin
     raise exception 'Business action needs a current published business';
   end if;
   return new;
-end $;
+end $$;
 drop trigger if exists rlg_placement_event_authority_guard on public.rlg_placement_events;
 create trigger rlg_placement_event_authority_guard before insert
 on public.rlg_placement_events for each row execute function public.rlg_validate_placement_event();
 
 -- Preserve append-only attribution evidence. No edits or deletions of events.
 create or replace function public.rlg_guard_placement_event_mutation()
-returns trigger language plpgsql set search_path = public, pg_temp as $
+returns trigger language plpgsql set search_path = public, pg_temp as $$
 begin
   raise exception 'Placement evidence is append-only';
-end $;
+end $$;
 drop trigger if exists rlg_placement_event_mutation_guard on public.rlg_placement_events;
 create trigger rlg_placement_event_mutation_guard
 before update or delete on public.rlg_placement_events

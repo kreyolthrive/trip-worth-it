@@ -39,12 +39,12 @@ export async function POST(req: NextRequest) {
   const requestKey = clean(body.requestKey, 36);
   const placementId = clean(body.placementId, 36);
   const driverId = clean(body.driverId, 36);
-  const actor = clean(body.actor, 100);
+  const actor = (process.env.RLG_INTERNAL_USERNAME || "").trim();
   const approvalReference = clean(body.approvalReference, 160);
   const campaignCode = clean(body.campaignCode, 80);
   const vehicleReference = clean(body.vehicleReference, 100);
   if (!["issue", "revoke", "replace"].includes(action) ||
-      !uuid.test(requestKey) || actor.length < 3 || approvalReference.length < 3 ||
+      !uuid.test(requestKey) || actor.length < 3 || actor.length > 100 || approvalReference.length < 3 ||
       (action !== "issue" && !uuid.test(placementId)) ||
       (action !== "revoke" && (!uuid.test(driverId) || vehicleReference.length < 3)) ||
       (action === "issue" && !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(campaignCode)))

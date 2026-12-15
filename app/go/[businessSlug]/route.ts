@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { miamiPublicCatalog } from "@/lib/miamiCatalog";
 import { issueOutboundProof } from "@/lib/rlgProof";
-import { PLACEMENT_COOKIE, revalidatePlacementProof, recordPlacementEvent, placementEventKey } from "@/lib/rlgPlacementServer";
+import { PLACEMENT_COOKIE, revalidatePlacementProof, recordPlacementEvent } from "@/lib/rlgPlacementServer";
+import { placementEventKey } from "@/lib/rlgPlacement";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

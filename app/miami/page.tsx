@@ -1,3 +1,4 @@
+import PassengerFeedbackInvite from "@/components/PassengerFeedbackInvite";
 import BusinessActionTracker from "@/components/BusinessActionTracker";
 import BusinessMediaGallery from "@/components/BusinessMediaGallery";
 import LocalDiscoveryTracker from "@/components/LocalDiscoveryTracker";
@@ -1143,12 +1144,15 @@ export default function MiamiPage() {
         <LocalDiscoveryTracker leadTargets={leadTargets} />
       </Suspense>
 
+      <Suspense fallback={null}><PassengerFeedbackInvite /></Suspense>
+
       <footer className="pb-10 text-center text-xs leading-5 text-slate-500">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <p>
             Independent local discovery pilot. Not affiliated with Uber, Lyft, or any
             rideshare platform.
           </p>
+          <p className="mt-3"><a href="/feedback" className="font-bold text-cyan-800 underline underline-offset-2">Share Feedback</a></p>
           <p className="mt-2">
             Clicks, scans, and requests may be measured to help local businesses and
             participating drivers understand what riders find useful. We do not sell

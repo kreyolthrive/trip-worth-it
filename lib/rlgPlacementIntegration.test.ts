@@ -29,9 +29,29 @@ describe("placement route integration contracts",()=>{
  it("records verified outbound clicks separately and suppresses legacy URL attribution",()=>{
   const outbound=source("app/go/[businessSlug]/route.ts");
   expect(outbound).toContain("revalidatePlacementProof(request.cookies.get(PLACEMENT_COOKIE)?.value)");
-  expect(outbound).toContain('recordPlacementEvent(verified, "business_action_click", listing.slug)');
+  expect(outbound).toContain('recordPlacementEvent(verified, "business_action_click", listing.slug, placementEventKey(');
   expect(outbound).toContain("const driverSlug = !previewPlacementPilot");
   expect(outbound).toContain("!previewPlacementPilot && proofKey");
+ });
+ it("enforces stable deduplicated QA writes",()=>{
+  const server=source("lib/rlgPlacementServer.ts");
+  expect(server).toContain("on_conflict=idempotency_key");
+  expect(server).toContain("resolution=ignore-duplicates");
+  expect(server).toContain("Stable idempotency key required");
+  expect(server).toContain("is_qa:true");
+ });
+ it("requires isolated preview and protected operator access for issuance/replacement/revocation",()=>{
+  const admin=source("app/internal/api/placements/route.ts");
+  const proxy=source("proxy.ts");
+  const migration=source("supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql");
+  expect(proxy).toContain('"/internal/:path*"');
+  expect(admin).toContain("RLG_PREVIEW_SUPABASE_REF");
+  expect(admin).toContain('req.headers.get("origin")');
+  expect(admin).toContain("createPlacementToken()");
+  expect(migration).toContain("rlg_admin_qa_placement");
+  expect(migration).toContain("Operator request replay");
+  expect(migration).toContain("Historical assignment is immutable");
+  expect(migration).toContain("Placement event evidence is append-only");
  });
  it("never feeds untrusted events into monetization RPC in the preview",()=>{
   const action=source("app/api/business-actions/route.ts");

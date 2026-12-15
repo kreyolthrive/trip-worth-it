@@ -85,3 +85,8 @@ No production migration, Stripe configuration, real payment, payout, merge, or d
 - Payout timing and disputes and off-platform transaction policy.
 
 **NO GO.** All migrations unapplied; checkout disabled; no production settings changed, no live payments, no payouts, no merge and no deployment.
+
+
+## Merchant recurring subscription revenue — additional planning assignment (Dec 14, 2026)
+
+See [RLG_MERCHANT_SUBSCRIPTIONS_ROADMAP.md](./RLG_MERCHANT_SUBSCRIPTIONS_ROADMAP.md) for the code-reviewed subscription architecture, Free/Standard/Featured/Premium entitlement hypotheses, authenticated merchant portal specifications, Stripe Billing lifecycle/webhooks, separate cash ledgers, 20/50/100 paying-merchant cost and MRR scenarios, founding-merchant pilot, security test gates and unapproved owner decisions. Existing merchant `pricing_model='subscription'` is **not** a subscription implementation. The subscription plan requires separate merchant platform-billing ownership and invoices; do not combine with the Connect settlement/commission system. No paid tiers or Stripe Billing objects are activated, and no migrations were applied.

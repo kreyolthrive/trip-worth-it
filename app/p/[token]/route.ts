@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { mintPlacementCookie, PLACEMENT_COOKIE, recordPlacementEvent, placementEventKey, resolvePlacementToken } from "@/lib/rlgPlacementServer";
+import { placementScanWindowKey } from "@/lib/rlgPlacement";
+import { mintPlacementCookie, PLACEMENT_COOKIE, recordPlacementEvent, resolvePlacementToken } from "@/lib/rlgPlacementServer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
     if (!placement) return unavailable();
     const proof = mintPlacementCookie(placement);
     try {
-      await recordPlacementEvent(placement, "raw_scan", undefined, placementEventKey(proof, "raw_scan"));
+      await recordPlacementEvent(placement, "raw_scan", undefined, placementScanWindowKey(token, placement.assignmentId));
     } catch {
       // A scan is not a verified purchase; navigation is still free.
       console.error("[rlg:placement] scan telemetry was not persisted");

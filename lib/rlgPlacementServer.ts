@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { hashPlacementToken, isPlacementUsable, issuePlacementProof, verifyPlacementProof } from "@/lib/rlgPlacement";
 
 type Placement = { id:string;status:"active"|"suspended"|"revoked";campaign_code:string };
@@ -54,6 +54,11 @@ export async function revalidatePlacementProof(token:string|undefined):Promise<V
  if(drivers.length!==1)return null;
  return {placementId:proof.placementId,assignmentId:proof.assignmentId,driverId:proof.driverId,campaignCode:proof.campaignCode};
 }
+/** Stable per signed QR visit and action. A replay may never add a second row. */
+export function placementEventKey(signedProof:string,eventType:"raw_scan"|"business_action_click",businessSlug?:string):string {
+ if(!signedProof || signedProof.length>2048 || (eventType==="business_action_click" && !businessSlug))throw Error("Invalid placement event context");
+ return "placement:"+eventType+":"+createHash("sha256").update(signedProof+"\n"+eventType+"\n"+(businessSlug||"")).digest("hex");
+}
 export function mintPlacementCookie(v:VerifiedPlacement):string {
  const secret=process.env.RLG_PLACEMENT_SIGNING_KEY;
  if(!secret||secret.length<32)throw Error("Signing is not configured");
@@ -64,10 +69,11 @@ export async function recordPlacementEvent(v:VerifiedPlacement,eventType:"raw_sc
  const qaRun=process.env.RLG_PLACEMENT_QA_RUN_ID;
  if(!qaRun || !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(qaRun))throw Error("A valid QA run identifier is required");
  if(businessSlug && !/^[a-z0-9][a-z0-9-]{0,99}$/.test(businessSlug))throw Error("Invalid business identifier");
+ if(!idempotencyKey || !/^placement:(raw_scan|business_action_click):[a-f0-9]{64}$/.test(idempotencyKey))throw Error("Stable idempotency key required");
  const {url,key}=config();
- const response=await fetch(url+"/rest/v1/rlg_placement_events",{method:"POST",headers:{apikey:key,Authorization:`Bearer ${key}`,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({
+ const response=await fetch(url+"/rest/v1/rlg_placement_events",{method:"POST",headers:{apikey:key,Authorization:`Bearer ${key}`,"Content-Type":"application/json",Prefer:"return=minimal,resolution=ignore-duplicates"},body:JSON.stringify({
   placement_id:v.placementId,assignment_id:v.assignmentId,driver_id:v.driverId,campaign_code:v.campaignCode,
-  event_type:eventType,business_slug:businessSlug||null,idempotency_key:idempotencyKey ?? `placement:${eventType}:${randomUUID()}`,
+  event_type:eventType,business_slug:businessSlug||null,idempotency_key:idempotencyKey,
   is_qa:true,test_run_id:qaRun,
   metadata:{source:"verified_server_placement",environment:"preview"}
  }),cache:"no-store",signal:AbortSignal.timeout(3500)});

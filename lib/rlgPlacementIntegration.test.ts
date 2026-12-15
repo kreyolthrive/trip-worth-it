@@ -53,6 +53,24 @@ describe("placement route integration contracts",()=>{
   expect(migration).toContain("Historical assignment is immutable");
   expect(migration).toContain("Placement event evidence is append-only");
  });
+ it("locks placement, assignment, and driver while accepting QA events",()=>{
+  const sql=source("supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql");
+  expect(sql).toContain("where id=new.placement_id for share");
+  expect(sql).toContain("where id=new.assignment_id and placement_id=v_placement.id for share");
+  expect(sql).toContain("where id=new.driver_id for share");
+  expect(sql).toContain("v_assignment.status<>'active'");
+  expect(sql).toContain("v_driver.status<>'active'");
+  expect(sql).toContain("Placement event evidence is append-only");
+ });
+ it("requires preview isolation and authenticated operator boundaries",()=>{
+  const api=source("app/internal/api/placements/route.ts");
+  const proxy=source("proxy.ts");
+  expect(proxy).toContain('"/internal/:path*"');
+  expect(api).toContain('process.env.RLG_ENVIRONMENT !== "preview"');
+  expect(api).toContain('req.headers.get("origin")');
+  expect(api).toContain("RLG_PREVIEW_SUPABASE_REF");
+  expect(api).toContain("RLG_PRODUCTION_SUPABASE_REF");
+ });
  it("never feeds untrusted events into monetization RPC in the preview",()=>{
   const action=source("app/api/business-actions/route.ts");
   expect(action).toContain('reason: "legacy_financial_referral_disabled"');

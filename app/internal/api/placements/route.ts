@@ -80,3 +80,37 @@ export async function POST(req: NextRequest) {
     }, { headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
   } catch { return denied(503, "Placement service unavailable"); }
 }
+
+/** Read-only operator inventory. Never returns token hashes, driver contact data or secrets. */
+export async function GET(req: NextRequest) {
+  if (process.env.RLG_ENVIRONMENT !== "preview" || process.env.VERCEL_ENV === "production")
+    return denied(503, "Preview placement inventory is disabled");
+  const previewRef = process.env.RLG_PREVIEW_SUPABASE_REF;
+  const productionRef = process.env.RLG_PRODUCTION_SUPABASE_REF;
+  const url = process.env.SUPABASE_URL?.replace(/\/$/, "");
+  const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!previewRef || !productionRef || previewRef === productionRef ||
+      !/^[a-z0-9]{20}$/.test(previewRef) || !/^[a-z0-9]{20}$/.test(productionRef) ||
+      !url || !service || new URL(url).hostname !== previewRef + ".supabase.co")
+    return denied(503, "Isolated preview database is required");
+  const get = async (table: string, query: string) => {
+    const response = await fetch(url + "/rest/v1/" + table + "?" + query, {
+      headers: {apikey: service, Authorization: "Bearer " + service},
+      cache: "no-store", signal: AbortSignal.timeout(4000),
+    });
+    if (!response.ok) throw new Error("Inventory query failed");
+    return response.json();
+  };
+  try {
+    const [placements, assignments, drivers] = await Promise.all([
+      get("rlg_vehicle_placements", "select=id,placement_code,campaign_code,status,created_at,updated_at&order=created_at.desc&limit=100"),
+      get("rlg_vehicle_assignments", "select=id,placement_id,driver_id,status,valid_from,valid_until&order=valid_from.desc&limit=200"),
+      get("drivers", "select=id,driver_slug,city,status&status=eq.active&order=driver_slug.asc&limit=200"),
+    ]);
+    return NextResponse.json({placements, assignments, drivers, qaOnly:true}, {
+      headers: {"Cache-Control": "no-store", "X-Robots-Tag": "noindex"},
+    });
+  } catch {
+    return denied(503, "Preview inventory is unavailable");
+  }
+}

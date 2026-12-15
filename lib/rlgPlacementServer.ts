@@ -1,7 +1,7 @@
 import "server-only";
 import { hashPlacementToken, isPlacementUsable, issuePlacementProof, verifyPlacementProof } from "@/lib/rlgPlacement";
 
-type Placement = { id:string;status:"active"|"suspended"|"revoked";campaign_code:string };
+type Placement = { id:string;status:"active"|"suspended"|"revoked";campaign_code:string;metadata:{qa_only?:boolean}|null };
 type Assignment = { id:string;placement_id:string;driver_id:string;status:"active"|"ended"|"suspended"|"revoked";valid_from:string;valid_until:string|null };
 type Driver = { id:string;status:string };
 export type VerifiedPlacement = { placementId:string;assignmentId:string;driverId:string;campaignCode:string };
@@ -27,9 +27,9 @@ async function read<T>(table:"rlg_vehicle_placements"|"rlg_vehicle_assignments"|
 export async function resolvePlacementToken(token:string):Promise<VerifiedPlacement|null>{
  let hash:string;
  try{hash=hashPlacementToken(token);}catch{return null;}
- const placements=await read<Placement>("rlg_vehicle_placements",`select=id,status,campaign_code&token_hash=eq.${hash}&limit=1`);
+ const placements=await read<Placement>("rlg_vehicle_placements",`select=id,status,campaign_code,metadata&token_hash=eq.${hash}&limit=1`);
  const placement=placements[0];
- if(!placement || placement.status!=="active")return null;
+ if(!placement || placement.status!=="active" || placement.metadata?.qa_only!==true)return null;
  const now=new Date().toISOString();
  const assignments=await read<Assignment>("rlg_vehicle_assignments",`select=id,placement_id,driver_id,status,valid_from,valid_until&placement_id=eq.${placement.id}&status=eq.active&valid_from=lte.${encodeURIComponent(now)}&or=(valid_until.is.null,valid_until.gt.${encodeURIComponent(now)})&limit=2`);
  if(assignments.length!==1)return null;
@@ -44,9 +44,9 @@ export async function revalidatePlacementProof(token:string|undefined):Promise<V
  if(!secret||secret.length<32||!token||token.length>2048)return null;
  const proof=verifyPlacementProof(token,secret);
  if(!proof)return null;
- const placements=await read<Placement>("rlg_vehicle_placements",`select=id,status,campaign_code&id=eq.${proof.placementId}&limit=1`);
+ const placements=await read<Placement>("rlg_vehicle_placements",`select=id,status,campaign_code,metadata&id=eq.${proof.placementId}&limit=1`);
  const placement=placements[0];
- if(!placement||placement.status!=="active"||placement.campaign_code!==proof.campaignCode)return null;
+ if(!placement||placement.status!=="active"||placement.metadata?.qa_only!==true||placement.campaign_code!==proof.campaignCode)return null;
  const assignments=await read<Assignment>("rlg_vehicle_assignments",`select=id,placement_id,driver_id,status,valid_from,valid_until&id=eq.${proof.assignmentId}&placement_id=eq.${proof.placementId}&driver_id=eq.${proof.driverId}&limit=1`);
  if(assignments.length!==1||!isPlacementUsable(placement,assignments[0]))return null;
  const drivers=await read<Driver>("drivers",`select=id,status&id=eq.${proof.driverId}&status=eq.active&limit=1`);

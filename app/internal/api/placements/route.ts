@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   const prod = process.env.RLG_PRODUCTION_SUPABASE_REF;
   const url = process.env.SUPABASE_URL?.replace(/\/$/, "");
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!ref || !prod || ref === prod || !/^[a-z0-9]{20}$/.test(ref) ||
+  if (!ref || !prod || ref === prod || ref === "rodtivwdexjxkdgjgpbl" || !/^[a-z0-9]{20}$/.test(ref) ||
       !/^[a-z0-9]{20}$/.test(prod) || !url || !service ||
       new URL(url).hostname !== ref + ".supabase.co")
     return denied(503, "Isolated preview database is required");
@@ -89,7 +89,7 @@ export async function GET(req: NextRequest) {
   const productionRef = process.env.RLG_PRODUCTION_SUPABASE_REF;
   const url = process.env.SUPABASE_URL?.replace(/\/$/, "");
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!previewRef || !productionRef || previewRef === productionRef ||
+  if (!previewRef || !productionRef || previewRef === productionRef || previewRef === "rodtivwdexjxkdgjgpbl" ||
       !/^[a-z0-9]{20}$/.test(previewRef) || !/^[a-z0-9]{20}$/.test(productionRef) ||
       !url || !service || new URL(url).hostname !== previewRef + ".supabase.co")
     return denied(503, "Isolated preview database is required");

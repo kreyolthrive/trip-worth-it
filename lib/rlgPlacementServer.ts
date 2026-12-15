@@ -9,9 +9,14 @@ export type VerifiedPlacement = { placementId:string;assignmentId:string;driverI
 export const PLACEMENT_COOKIE="rlg_verified_placement";
 const TTL_MS=15*60*1000;
 function config() {
+ if(process.env.RLG_ENVIRONMENT!=="preview" || process.env.VERCEL_ENV==="production")throw Error("Placement access requires isolated preview");
+ const previewRef=process.env.RLG_PREVIEW_SUPABASE_REF;
+ const productionRef=process.env.RLG_PRODUCTION_SUPABASE_REF;
  const url=process.env.SUPABASE_URL?.trim().replace(/\/$/,"");
  const key=process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
- if(!url||!key)throw Error("Placement database is not configured");
+ if(!url||!key||!previewRef||!productionRef||previewRef===productionRef||
+ !/^[a-z0-9]{20}$/.test(previewRef)||!/^[a-z0-9]{20}$/.test(productionRef)||
+ new URL(url).hostname!==`${previewRef}.supabase.co`)throw Error("Isolated Rider Local Guide preview database is required");
  return {url,key};
 }
 async function read<T>(table:"rlg_vehicle_placements"|"rlg_vehicle_assignments"|"drivers",query:string):Promise<T[]> {

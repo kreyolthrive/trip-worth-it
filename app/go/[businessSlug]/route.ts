@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { miamiPublicCatalog } from "@/lib/miamiCatalog";
 import { issueOutboundProof } from "@/lib/rlgProof";
-import { PLACEMENT_COOKIE, revalidatePlacementProof, recordPlacementEvent } from "@/lib/rlgPlacementServer";
+import { PLACEMENT_COOKIE, revalidatePlacementProof, recordPlacementEvent, placementEventKey } from "@/lib/rlgPlacementServer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,7 +38,7 @@ export async function GET(
       const verified = await revalidatePlacementProof(request.cookies.get(PLACEMENT_COOKIE)?.value);
       if (verified) {
         try {
-          await recordPlacementEvent(verified, "business_action_click", listing.slug);
+          await recordPlacementEvent(verified, "business_action_click", listing.slug, placementEventKey(request.cookies.get(PLACEMENT_COOKIE)!.value, "business_action_click", listing.slug));
         } catch {
           console.error("[rlg:placement] authoritative click not persisted");
         }

@@ -1,0 +1,41 @@
+import { NextRequest, NextResponse } from "next/server";
+import { mintPlacementCookie, PLACEMENT_COOKIE, recordPlacementEvent, resolvePlacementToken } from "@/lib/rlgPlacementServer";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/** An opaque vehicle QR token resolves to a current, approved assignment on the server. */
+export async function GET(request: NextRequest, context: { params: Promise<{ token: string }> }) {
+  const { token } = await context.params;
+  const unavailable = () => new NextResponse("This vehicle QR placement is unavailable.", {
+    status: 404,
+    headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" },
+  });
+
+  // Until the dedicated placement schema is verified in an isolated preview,
+  // do not expose this unfinished route in production.
+  if (process.env.RLG_ENVIRONMENT !== "preview" || process.env.VERCEL_ENV === "production") return unavailable();
+  try {
+    const placement = await resolvePlacementToken(token);
+    if (!placement) return unavailable();
+    const proof = mintPlacementCookie(placement);
+    try {
+      await recordPlacementEvent(placement, "raw_scan");
+    } catch {
+      // A scan is not a verified purchase; navigation is still free.
+      console.error("[rlg:placement] scan telemetry was not persisted");
+    }
+    const destination = new URL("/miami", request.url);
+    const response = NextResponse.redirect(destination, 303);
+    response.cookies.set(PLACEMENT_COOKIE, proof, {
+      httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 900,
+    });
+    response.headers.set("Cache-Control", "no-store, private");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("X-Robots-Tag", "noindex");
+    return response;
+  } catch {
+    // Never substitute a user-supplied driver slug for an unavailable placement lookup.
+    return unavailable();
+  }
+}

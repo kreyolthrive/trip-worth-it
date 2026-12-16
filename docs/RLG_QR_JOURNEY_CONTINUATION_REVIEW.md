@@ -221,3 +221,20 @@ The **above are required tests, not passed results**.
 - To finish acceptance: first approve the billed isolated Supabase branch; then replay migration chain on the new project ref, run the issuance/replacement/revoke/historical-evidence matrix and concurrency checks, and run working CI build, lint, typecheck and route tests. Do not run migrations on current main project.
 
 **Independent release review: NO-GO** until above acceptance gates pass. The code review does not approve production use of Basic operator authentication, paid placement, rewards or commissions.
+
+
+## Local PostgreSQL QA preflight — source inspection (December 15, 2026)
+
+Scope: read-only review of PR #10 stacked on PR #9; no migration or tests executed against a database.
+
+- Branch confirmed as `feat/rlg-qr-journey-continuation-20261215` (head as reviewed: `9e82ed89a339395e41d5fe030f466e129e1bd954`). The repository contains `supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql` and `supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql` plus Vitest tests in `lib/` and `app/`.
+- `npm test` maps to `vitest run --config vitest.config.ts`, `npm run lint` to ESLint, `npm run build` chains tests, lint, and Next build. `vitest.config.ts` discovers `lib/**/*.test.ts` and `app/**/*.test.ts`.
+- **Migrations cannot start from an empty PostgreSQL database alone:** PR #9 has foreign keys into `public.drivers` and `public.rlg_businesses`; PR #10 calls eight pre-existing `rlg_*` trigger functions and relies on `gen_random_uuid()`. A local replay must reconstruct the original schema and ordered August monetization migrations first (or use a verified sanitized schema export).
+- `supabase/schema-snapshots/20260819145556_remote_schema.sql` references the `extensions` and `vault` schemas, `pg_stat_statements`, `pgcrypto`, `supabase_vault`, `uuid-ossp`, owner `postgres`, and role grants. A bare official PostgreSQL container is **not equivalent** to the Supabase environment; use a local Supabase-compatible stack or a carefully documented minimal dependency fixture for isolated trigger tests.
+- Operator RPC `rlg_admin_qa_placement` uses `SECURITY DEFINER` and has `PUBLIC/anon/authenticated` EXECUTE revoked, with `service_role` allowed. Test actual ACLs. The QA event guard must reject impersonated driver, ended assignment and revoked placement. Event evidence is append-only. No raw QR secret should appear in storage.
+- Migration risks to test: overlapping validity-window trigger on closing/replacing assignments, deferred/cross-session concurrency, rerunning an operator request key, duplicate event `on_conflict=idempotency_key`, the one-active-assignment uniqueness constraint, and snapshot/publication view authorization.
+- This execution container has `node` and `git`, but **no `psql`, `initdb`, `pg_ctl`, `docker`, `supabase` CLI, or checkout/dependencies**. `git ls-remote` fails DNS for github.com. Thus no local DB was created here; none of the SQL/runtime checks can be represented as passed. The user's own Mac/Colima/Docker environment is a viable next execution target only after it is available to the testing process.
+- **Recommended sequence:** (1) verify isolated local Docker/Postgres/Supabase tooling, (2) replay base schema and August migrations in a disposable database, (3) replay PR #9 and #10 migrations with `ON_ERROR_STOP`, (4) synthesize two QA drivers and one business, (5) execute issuance/replacement/revoke/duplicate/concurrency transactions using separate SQL connections, (6) verify historic assignment immutability and RLS/grants, (7) run Vitest/lint/typecheck/build and HTTP QR journey against test-only environment, (8) record SQLSTATE, row counts, and CI logs. Stop on any P0.
+- Production project `rodtivwdexjxkdgjgpbl` must not be used as the local database or test reference. Keep all PRs draft and retain existing audit evidence.
+
+**Status: PREPARED, NOT EXECUTED / NO-GO.** No Supabase Pro upgrade, migrations, live DB writes, merge, deployment or payouts.

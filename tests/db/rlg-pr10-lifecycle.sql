@@ -2,6 +2,7 @@
 -- Must be run with psql ON_ERROR_STOP=1 after BOTH placement migrations.
 begin;
 do $qa$
+<<qa>>
 declare
  first_driver uuid:='11111111-1111-4111-8111-111111111111';
  second_driver uuid:='22222222-2222-4222-8222-222222222222';
@@ -32,7 +33,7 @@ begin
        where id=placement_id and token_hash=repeat('a',64) and status='active')<>1 then
    raise exception 'ISSUE: hashed token not stored';end if;
  if (select count(*) from public.rlg_vehicle_assignments
-       where id=original_assignment and placement_id=placement_id and driver_id=first_driver and status='active')<>1 then
+       where id=original_assignment and placement_id=qa.placement_id and driver_id=first_driver and status='active')<>1 then
    raise exception 'ISSUE: assignment mismatch';end if;
  raise notice 'PASS: initial QA placement issuance and hashed token';
 
@@ -84,7 +85,7 @@ begin
  if (select status from public.rlg_vehicle_assignments where id=original_assignment)<>'ended' then
    raise exception 'REPLACE: old assignment was not closed';end if;
  if (select count(*) from public.rlg_vehicle_assignments
-   where placement_id=placement_id and status='active')<>1 then
+   where placement_id=qa.placement_id and status='active')<>1 then
    raise exception 'REPLACE: active assignment count incorrect';end if;
  if (select driver_id from public.rlg_vehicle_assignments
    where id=replacement_assignment)<>second_driver then
@@ -124,7 +125,7 @@ begin
  end;
  if (select count(*) from public.rlg_placement_events e where e.assignment_id=original_assignment)<>1
  or exists(select 1 from public.rlg_vehicle_assignments a
-   where a.placement_id=placement_id and a.status='active') then
+   where a.placement_id=qa.placement_id and a.status='active') then
    raise exception 'REVOKE: event history lost or active assignment remains';end if;
  raise notice 'PASS: revocation and immutable historical evidence';
 

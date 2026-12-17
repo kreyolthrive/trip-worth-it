@@ -12,7 +12,7 @@ command -v docker >/dev/null || { echo "Docker CLI missing" >&2; exit 2; }
 docker info >/dev/null 2>&1 || { echo "Start Colima or Docker Desktop" >&2; exit 2; }
 NAME="rlg-pr10-local-$(date +%s)-$$"
 IMAGE="postgres:17"
-if test -n "$RLG_LOCAL_PG_IMAGE"; then IMAGE="$RLG_LOCAL_PG_IMAGE"; fi
+if test -n "${RLG_LOCAL_PG_IMAGE:-}"; then IMAGE="$RLG_LOCAL_PG_IMAGE"; fi
 printf '[QA] Creating disposable %s (%s) without network or published ports\n' "$NAME" "$IMAGE"
 docker run -d --rm --name "$NAME" --network none \
  -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=local-only-do-not-reuse \

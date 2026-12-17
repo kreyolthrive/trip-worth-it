@@ -10,6 +10,14 @@ for file in tests/db/rlg-pr10-local-fixture.sql \
 done
 command -v docker >/dev/null || { echo "Docker CLI missing" >&2; exit 2; }
 docker info >/dev/null 2>&1 || { echo "Start Colima or Docker Desktop" >&2; exit 2; }
+# Refuse remote Docker daemons: QA must remain on this machine.
+if [[ "${DOCKER_HOST:-}" == tcp://* || "${DOCKER_HOST:-}" == ssh://* ]]; then
+ echo "Refusing remote Docker host for local QA" >&2; exit 2
+fi
+DOCKER_ENDPOINT="$(docker context inspect --format '{{ .Endpoints.docker.Host }}' 2>/dev/null || true)"
+if [[ -n "$DOCKER_ENDPOINT" && "$DOCKER_ENDPOINT" != unix://* ]]; then
+ echo "Docker context is not a local Unix socket: $DOCKER_ENDPOINT" >&2; exit 2
+fi
 NAME="rlg-pr10-local-$(date +%s)-$$"
 IMAGE="postgres:17"
 if test -n "${RLG_LOCAL_PG_IMAGE:-}"; then IMAGE="$RLG_LOCAL_PG_IMAGE"; fi

@@ -66,10 +66,6 @@ begin
  ) values(placement_id,original_assignment,first_driver,'miami_qa',
    'business_action_click','qa-business','placement:business_action_click:'||repeat('e',64),true,run_id)
  on conflict(idempotency_key) do nothing;
- if (select count(*) from public.rlg_placement_events where placement_id=placement_id)<>1 then
-   -- Avoid variable/column naming shadowing by using a qualified check below.
-   null;
- end if;
  if (select count(*) from public.rlg_placement_events e where e.assignment_id=original_assignment)<>1 then
    raise exception 'DEDUP: expected exactly one action event';end if;
  begin

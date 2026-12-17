@@ -259,3 +259,14 @@ The original PR #9 event trigger (`rlg_validate_placement_event`) locks assignme
 - Verification before release must include (1) run the harness on a local Docker-equipped environment, (2) replay the full August migrations on a separate Supabase-compatible local stack, (3) execute application-level test suites and end-to-end HTTP redirects against the test database, (4) inspect public ACL/RLS and a revoked assignment under concurrent traffic.
 - `rlg-pr10-qa-20261215` was not provisioned in Supabase (Pro-only branching); this work introduces no charge.
 - **NO-GO:** no merge or deployment, no production schema changes, no payouts, no paid conversion from scans or clicks.
+
+
+## December 17 — first real local PostgreSQL executions
+
+User provided actual Mac/Colima Docker 29.2.1 logs from detached worktree `03842b6`. This is independent, user-executed local evidence:
+
+1. Run `rlg-pr10-local-1797528844-187`: local fixture completed; first migration failed with PostgreSQL syntax error "mismatched parentheses" in `rlg_guard_vehicle_assignment_history`, exit code **3**. Docker cleanup verified empty `docker ps -a --filter "name=rlg-pr10-local"`. Corrected only the extra `)` in the first migration in commit `8884e566`.
+2. Next run `rlg-pr10-local-1797529259-1497`: the worktree stayed on old `03842b6`, since `git fetch` failed DNS resolution of github.com; `git switch --detach FETCH_HEAD` then failed (no FETCH_HEAD). Local test exited **2** while applying fixture because Postgres was shutting down. Likely readiness race: official Postgres image uses a temporary bootstrap postmaster and then restarts into final server; `pg_isready` can see temporary server before shutdown. The Docker cleanup again removed the QA container.
+3. Commit `6042756d` hardens runner readiness: require the official image's final initialization log marker plus a successful real `select 1`. The user's network DNS issue means local worktree may need a guarded temporary local patch until fetching GitHub works.
+
+No lifecycle/concurrency test has passed yet. Hosted Supabase remains unchanged and PR #10 remains draft/unmerged. **NO-GO**; do not infer release readiness from successful fixture creation.

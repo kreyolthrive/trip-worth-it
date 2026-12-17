@@ -30,14 +30,24 @@ cleanup() {
  echo "[QA] Disposable container removed: $NAME"
 }
 trap cleanup EXIT
+# The official postgres image starts an initialization-only postmaster,
+# shuts it down, then starts the final server. pg_isready alone can report
+# success against the temporary server immediately before it shuts down.
+# Observe the final startup message and then prove SQL is available.
 ready=0
-for _ in $(seq 1 60); do
- if docker exec "$NAME" pg_isready -U postgres -d rlg_pr10_qa >/dev/null 2>&1; then
-  ready=1; break
+for _ in $(seq 1 90); do
+ if docker logs "$NAME" 2>&1 | grep -q 'PostgreSQL init process complete; ready for start up.' &&
+    docker exec "$NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc 'select 1' 2>/dev/null | grep -qx 1; then
+   ready=1; break
  fi
  sleep 1
 done
-test "$ready" = 1 || { echo "PostgreSQL not ready" >&2; exit 1; }
+if test "$ready" != 1; then
+ echo "PostgreSQL final server startup failed" >&2
+ docker logs "$NAME" 2>&1 | tail -n 45 >&2
+ exit 1
+fi
+echo "[QA] Final PostgreSQL server accepted a SQL query"
 psql_file() {
  echo "[QA] Applying $1"
  docker exec -i "$NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa < "$ROOT/$1"

@@ -134,6 +134,8 @@ begin
    select id into v_a from public.rlg_vehicle_assignments
     where placement_id=v_p and status='active' for update;
    if v_a is null then raise exception 'Active assignment not found';end if;
+   -- Ensure even same-statement QA operations close strictly after the assignment began.
+   v_time=greatest(clock_timestamp(),(select valid_from + interval '1 microsecond' from public.rlg_vehicle_assignments where id=v_a));
    update public.rlg_vehicle_assignments
     set status=case when p_action='revoke' then 'revoked' else 'ended' end,
         valid_until=v_time,ended_at=v_time where id=v_a;

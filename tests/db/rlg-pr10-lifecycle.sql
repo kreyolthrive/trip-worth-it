@@ -32,8 +32,8 @@ begin
  if (select count(*) from public.rlg_vehicle_placements
        where id=placement_id and token_hash=repeat('a',64) and status='active')<>1 then
    raise exception 'ISSUE: hashed token not stored';end if;
- if (select count(*) from public.rlg_vehicle_assignments
-       where id=original_assignment and placement_id=qa.placement_id and driver_id=first_driver and status='active')<>1 then
+ if (select count(*) from public.rlg_vehicle_assignments a
+       where a.id=original_assignment and a.placement_id=qa.placement_id and a.driver_id=first_driver and a.status='active')<>1 then
    raise exception 'ISSUE: assignment mismatch';end if;
  raise notice 'PASS: initial QA placement issuance and hashed token';
 
@@ -84,8 +84,8 @@ begin
  replacement_assignment:=(response->>'assignmentId')::uuid;
  if (select status from public.rlg_vehicle_assignments where id=original_assignment)<>'ended' then
    raise exception 'REPLACE: old assignment was not closed';end if;
- if (select count(*) from public.rlg_vehicle_assignments
-   where placement_id=qa.placement_id and status='active')<>1 then
+ if (select count(*) from public.rlg_vehicle_assignments a
+   where a.placement_id=qa.placement_id and a.status='active')<>1 then
    raise exception 'REPLACE: active assignment count incorrect';end if;
  if (select driver_id from public.rlg_vehicle_assignments
    where id=replacement_assignment)<>second_driver then

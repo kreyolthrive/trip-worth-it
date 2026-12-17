@@ -285,3 +285,17 @@ Observed directly in the user's Mac/Colima PostgreSQL 17 logs from worktree `43f
 Correction: `tests/db/rlg-pr10-lifecycle.sql` now aliases `public.rlg_vehicle_assignments` to `a` in the affected checks and uses `a.placement_id=qa.placement_id`. GitHub commit `c1949b206f09cfd2a9a6727a4c34e8b39730ece6`.
 
 **Not yet passed:** issuance assertions, deduplication, historical preservation, revoked event rejection, concurrency, full historical replay, HTTP QR journey, CI, or hosted Supabase compatibility. Preserve NO-GO and draft status.
+
+
+## December 17 — local PostgreSQL minimal-fixture QA PASS (user-executed evidence)
+
+User executed `bash tests/db/run-pr10-local-qa.sh` from detached PR #10 worktree at `d4ae624` with Colima and Docker Engine 29.2.1. The full terminal transcript was supplied in the conversation. This run achieved **exit code 0**:
+
+- Final PostgreSQL server accepted SQL.
+- Minimal test-only base fixture completed.
+- Placement migrations `20261215160000_rlg_vehicle_placement_security.sql` and `20261215171000_rlg_vehicle_placement_admin_qa.sql` executed successfully through `COMMIT`.
+- Lifecycle notices reported PASS for hashed-token/assignment issuance, duplicate request and inactive driver rejection, duplicate business-action idempotency and append-only evidence, reassignment and historical retention with stale-assignment event rejection, placement revocation and retained event history, and public role grants.
+- Runner reported PASS for simultaneous duplicate-token issuance (one accepted) and concurrent replace/revoke (zero active assignments, placement revoked).
+- Transactional lifecycle assertions concluded with deliberate `ROLLBACK`. The disposable Docker QA container was removed; subsequent filtered `docker ps -a` showed none remaining.
+
+**Evidence limitation:** This is verified user-executed *minimal fixture* QA, not a complete historic-schema migration replay, independently run test here, full Supabase authorization behavior, PostgREST/HTTP integration, production security approval, CI pass, or payment/reward eligibility. Re-run and preserve the full logs after any material migration changes. PR #10 remains **DRAFT / NO-GO** for release. No production, hosted Supabase, deployment, merge or payments were changed.

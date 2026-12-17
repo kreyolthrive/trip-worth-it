@@ -95,7 +95,7 @@ begin
     raise exception 'Historical vehicle assignment is immutable';
   end if;
   if (to_jsonb(new) - array['status','valid_until','ended_at'])
-     <> (to_jsonb(old) - array['status','valid_until','ended_at'])) then
+     <> (to_jsonb(old) - array['status','valid_until','ended_at']) then
     raise exception 'Vehicle assignment identity and approval are immutable';
   end if;
   if new.status not in ('ended','suspended','revoked') or new.ended_at is null

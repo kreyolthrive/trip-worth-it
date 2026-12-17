@@ -76,7 +76,11 @@ begin
  end if;
  return new;
 end $rlg$;
+-- PR #9's earlier event guard locked assignment before placement. Remove it
+-- when the QA migration installs the stronger placement-first authority guard;
+-- otherwise mixed lock ordering can deadlock with concurrent reassignment.
 drop trigger if exists rlg_placement_event_authority_guard on public.rlg_placement_events;
+drop function if exists public.rlg_validate_placement_event();
 create trigger rlg_placement_event_authority_guard before insert
 on public.rlg_placement_events for each row
 execute function public.rlg_guard_placement_event_authority();

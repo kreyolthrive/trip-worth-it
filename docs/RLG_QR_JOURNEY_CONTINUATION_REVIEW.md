@@ -270,3 +270,18 @@ User provided actual Mac/Colima Docker 29.2.1 logs from detached worktree `03842
 3. Commit `6042756d` hardens runner readiness: require the official image's final initialization log marker plus a successful real `select 1`. The user's network DNS issue means local worktree may need a guarded temporary local patch until fetching GitHub works.
 
 No lifecycle/concurrency test has passed yet. Hosted Supabase remains unchanged and PR #10 remains draft/unmerged. **NO-GO**; do not infer release readiness from successful fixture creation.
+
+
+## December 17 — local migration replay succeeds; lifecycle SQL variable ambiguity
+
+Observed directly in the user's Mac/Colima PostgreSQL 17 logs from worktree `43f795b`:
+
+- Docker final-server readiness check returned success.
+- Minimal disposable fixture completed.
+- Both placement migrations `20261215160000_rlg_vehicle_placement_security.sql` and `20261215171000_rlg_vehicle_placement_admin_qa.sql` executed to `COMMIT` successfully. These results apply **only to the minimal dependency fixture**, not historical Supabase migration compatibility.
+- The lifecycle SQL test failed with SQLSTATE-style `column reference "placement_id" is ambiguous` in an assignment query inside its `DO` block; script exit code **3**. The repeated run had the same failure.
+- The test runner removed its temporary QA container; `docker ps -a` filtered for QA showed no leftovers.
+
+Correction: `tests/db/rlg-pr10-lifecycle.sql` now aliases `public.rlg_vehicle_assignments` to `a` in the affected checks and uses `a.placement_id=qa.placement_id`. GitHub commit `c1949b206f09cfd2a9a6727a4c34e8b39730ece6`.
+
+**Not yet passed:** issuance assertions, deduplication, historical preservation, revoked event rejection, concurrency, full historical replay, HTTP QR journey, CI, or hosted Supabase compatibility. Preserve NO-GO and draft status.

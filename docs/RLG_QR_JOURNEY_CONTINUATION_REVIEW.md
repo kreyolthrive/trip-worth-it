@@ -238,3 +238,24 @@ Scope: read-only review of PR #10 stacked on PR #9; no migration or tests execut
 - Production project `rodtivwdexjxkdgjgpbl` must not be used as the local database or test reference. Keep all PRs draft and retain existing audit evidence.
 
 **Status: PREPARED, NOT EXECUTED / NO-GO.** No Supabase Pro upgrade, migrations, live DB writes, merge, deployment or payouts.
+
+
+## December 17 — disposable local QA harness iteration
+
+Code changes are confined to the existing PR #10 feature branch; no Supabase project, production database, payments or deployments were touched.
+
+### Added test artifacts
+- `tests/db/rlg-pr10-local-fixture.sql`: deliberately **minimal** and disposable Postgres base tables, RLS roles, and preexisting trigger function stubs. This is NOT a substitute for the actual historical Supabase migration chain.
+- `tests/db/rlg-pr10-lifecycle.sql`: asserts hashed-token issuance, replay rejection, inactive-driver rejection, authenticated event insertion, duplicate event idempotency, event immutability, reassignment/historical preservation, stale authority rejection, revocation and public role grants. Assertions run inside an intentional rollback.
+- `tests/db/run-pr10-local-qa.sh`: local Docker/Postgres 17 runner, isolated container with no published ports or runtime network, psql `ON_ERROR_STOP=1`, exit cleanup; simultaneous duplicate-token issuance and replace/revoke assertions. Explicitly refuses a remote Docker host/context.
+- `tests/db/README.md`: operational instructions, coverage, limitations, and acceptance conditions.
+
+### Migration fix identified during static review
+The original PR #9 event trigger (`rlg_validate_placement_event`) locks assignment before placement; the new QA event validation locks placement before assignment. Leaving both active risks lock-order deadlocks against concurrent operator actions. The second migration now drops the old trigger/function before installing the replacement. The operator RPC also ensures assignment closure occurs strictly after its start timestamp, including rapid local test operations.
+
+### Execution and verification evidence
+- GitHub PR #10 head includes the new artifacts; two SQL migrations remain committed, unapplied.
+- The current execution container has `node` and `git`, but no `psql`, PostgreSQL daemon, Docker or Supabase local stack. A read-only apt package index refresh also did not complete, and GitHub shell clone still fails DNS resolution. Hence **the harness was authored, not executed**. No SQL parser acceptance, actual concurrency result, successful migrations, passing lint, typecheck, Vitest, or HTTP E2E can be claimed.
+- Verification before release must include (1) run the harness on a local Docker-equipped environment, (2) replay the full August migrations on a separate Supabase-compatible local stack, (3) execute application-level test suites and end-to-end HTTP redirects against the test database, (4) inspect public ACL/RLS and a revoked assignment under concurrent traffic.
+- `rlg-pr10-qa-20261215` was not provisioned in Supabase (Pro-only branching); this work introduces no charge.
+- **NO-GO:** no merge or deployment, no production schema changes, no payouts, no paid conversion from scans or clicks.

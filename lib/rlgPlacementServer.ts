@@ -17,7 +17,7 @@ function config() {
  // This cannot run inside Vercel or point to any remote/prod Supabase host.
  const local = process.env.RLG_LOCAL_POSTGREST_QA === "I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA" &&
    !process.env.VERCEL && !process.env.VERCEL_ENV &&
-   !!url && /^http:\/\/127\\.0\\.0\\.1:[0-9]{2,5}$/.test(url) &&
+   !!url && /^http:\/\/127\.0\.0\.1:[0-9]{2,5}$/.test(url) &&
    process.env.RLG_LOCAL_POSTGREST_KEY === key;
  if (!local && (!url||!key||!previewRef||!productionRef||previewRef===productionRef||
     previewRef==="rodtivwdexjxkdgjgpbl"||

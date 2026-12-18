@@ -312,3 +312,15 @@ User Mac run from PR #10 checkout `b68cafc`:
 - Earlier install output reported 21 dependency vulnerabilities (1 low, 11 moderate, 6 high, 3 critical) for all dependencies. The run shows `npm audit --omit=dev` as a command but does not include its completed report; production dependency vulnerability severity is therefore **not established** from that command.
 
 Corrective draft commit `dba153c` updates the test to invoke `GET()`, aligned with the endpoint. Rerun TypeScript and complete build before field-testing QR codes. Technical blockers remain: full historical schema, isolated HTTP/Supabase integration, dependency vulnerability triage and platform-compliant removable displays. Pilot recruitment terms remain proposals only, no payments or live QR distribution authorized.
+
+
+## December 18 — application test, TypeScript and production build success (Mac evidence)
+
+User ran the checks on detached PR #10 worktree at `9a37b0d` and supplied terminal output:
+- `npx tsc --noEmit`: reported **TypeScript exit: 0**.
+- `npm run build`: passed 15/15 Vitest suites and 77/77 tests, ESLint completed with 0 errors and 3 warnings (unused `getBusinessActionType`, two `img` optimization warnings); Next.js 16.3.2 compiled successfully, finished TypeScript, collected page data, generated 19/19 static pages and finalized optimization. The transcript does not include a separately printed build exit code, but the command reached its successful completion output with no reported error.
+- Dynamic routes included `/p/[token]`, `/go/[businessSlug]` and `/internal/api/placements`.
+- The user previously demonstrated minimal local PostgreSQL fixture lifecycle/concurrency tests passing; those remain distinct from full historical schema and hosted Supabase verification.
+- `npm audit --omit=dev` was shown as a queued command but **no audit report or audit exit code** was included; production dependency vulnerabilities require separate review. Earlier `npm ci` reported 21 total vulnerabilities.
+
+**Outstanding before real-driver QR distribution:** full historical migration replay, isolated production-like HTTPS/PostgREST integration, permissions and authentication verification, revocation/expiration tests against persisted QA events, assessment of dependency audit, and signed-off removable display safety and driver recruitment. PR remains draft; production unchanged.

@@ -35,3 +35,26 @@ Only after the isolated project, migrations, driver QA fixture, operator access,
 - Separate user authorization for any paid hosted project, environment writes, deploy changes, recruiting or live driver QR distribution.
 
 **Fail-closed decision until these are complete: DRAFT / NO-GO.**
+
+
+## December 18 — local negative-path HTTP preflight added (not executed)
+
+A second script, `tests/http/run-local-negative-http-qa.sh`, starts an already-built Next.js application **only on 127.0.0.1** with all Supabase configuration and placement secrets deliberately cleared, preview features disabled, and internal operator credentials blank. It then uses real HTTP requests to check:
+
+- `/p/<invalid token>` -> HTTP 404 with **no** placement cookie;
+- `/internal/placements` -> 503 due to disabled internal operator access;
+- `/internal/api/placements` -> 503 due to disabled internal operator access;
+- `/go/<unknown-business>` -> HTTP 404, never an open redirect.
+
+Afterward it kills the local Next process and removes its temporary log. This tests the **negative, fail-closed route behavior only**; it **cannot** show that a valid QR token generates a verified click, and it cannot check persisted database rows. The test must be executed on the user's Mac; no execution result is claimed yet.
+
+To run from the independent PR #10 QA worktree after syncing the latest Git SHA:
+
+```bash
+npm ci
+npm run build
+bash tests/http/run-local-negative-http-qa.sh
+echo "Local HTTP exit: $?"
+```
+
+Never place private tokens in console logs or use the primary Supabase project for positive tests. The existing PR-branch Vercel preview is SSO-protected. Missing QA-specific preview environment settings and a truly isolated Supabase project remain the **positive-path** blocker. Do not modify those or purchase infrastructure without separate approval. CI job `155383569283` returned no steps; fetching logs returned a 404 BlobNotFound, so CI failure cause remains unknown.

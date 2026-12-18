@@ -58,3 +58,17 @@ echo "Local HTTP exit: $?"
 ```
 
 Never place private tokens in console logs or use the primary Supabase project for positive tests. The existing PR-branch Vercel preview is SSO-protected. Missing QA-specific preview environment settings and a truly isolated Supabase project remain the **positive-path** blocker. Do not modify those or purchase infrastructure without separate approval. CI job `155383569283` returned no steps; fetching logs returned a 404 BlobNotFound, so CI failure cause remains unknown.
+
+
+## December 18 — negative-path loopback HTTP acceptance: PASS (user Mac evidence)
+
+The user fetched and switched their detached QA worktree to `48d6150`, then executed `npm ci`, `npm run build`, and `bash tests/http/run-local-negative-http-qa.sh` on macOS with Colima available. User-supplied terminal results:
+
+- `npm run build`: 15/15 test files, 77/77 tests passed, ESLint 0 errors/3 warnings, Next.js 16.5.3 compiled and generated 19/19 pages.
+- `/p/not-a-real-qr-token-000000000000000000`: HTTP **404**; no denied QR cookie.
+- `/internal/placements`: HTTP **503** with intentionally absent operator credentials.
+- `/internal/api/placements`: HTTP **503** with intentionally absent operator credentials.
+- `/go/__does-not-exist__`: HTTP **404** (no open redirect).
+- Runner reported `[LOCAL HTTP] PASS loopback HTTP negative preflight; no QA database or real attribution tested`, and user explicitly confirmed **exit code 0**.
+
+**Interpretation:** This demonstrates real Next.js loopback HTTP fail-closed behavior with database access deliberately disabled. It does not validate valid placement token issuance, current assignment lookup, signed cookie handling against actual persistence, duplicate event idempotency, revocation after reassignment, full migrations, operator Basic authentication, SSO/HTTPS, or an isolated preview Supabase deployment. All positive-path gates remain blocked until truly isolated compatible PostgREST/DB infrastructure is verified. Keep PR #10 draft and no live passenger QR or driver payouts.

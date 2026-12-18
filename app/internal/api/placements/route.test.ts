@@ -56,7 +56,7 @@ describe("QA placement operator route protection",()=>{
  });
  it("refuses inventory reads outside isolated preview",async()=>{
   process.env.VERCEL_ENV="production";
-  const response=await GET(new NextRequest("https://preview.example/internal/api/placements"));
+  const response=await GET();
   expect(response.status).toBe(503);
   expect(fetch).not.toHaveBeenCalled();
  });

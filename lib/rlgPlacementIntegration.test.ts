@@ -28,7 +28,8 @@ describe("placement route integration contracts",()=>{
  });
  it("records verified outbound clicks separately and suppresses legacy URL attribution",()=>{
   const outbound=source("app/go/[businessSlug]/route.ts");
-  expect(outbound).toContain("revalidatePlacementProof(request.cookies.get(PLACEMENT_COOKIE)?.value)");
+  expect(outbound).toContain("const cookieProof = request.cookies.get(PLACEMENT_COOKIE)?.value;");
+  expect(outbound).toContain("cookieProof ? await revalidatePlacementProof(cookieProof) : null");
   expect(outbound).toContain('recordPlacementEvent(verified, "business_action_click", listing.slug, placementEventKey(');
   expect(outbound).toContain("const driverSlug = !previewPlacementPilot");
   expect(outbound).toContain("!previewPlacementPilot && proofKey");

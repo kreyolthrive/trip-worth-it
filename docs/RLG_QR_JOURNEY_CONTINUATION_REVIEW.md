@@ -324,3 +324,20 @@ User ran the checks on detached PR #10 worktree at `9a37b0d` and supplied termin
 - `npm audit --omit=dev` was shown as a queued command but **no audit report or audit exit code** was included; production dependency vulnerabilities require separate review. Earlier `npm ci` reported 21 total vulnerabilities.
 
 **Outstanding before real-driver QR distribution:** full historical migration replay, isolated production-like HTTPS/PostgREST integration, permissions and authentication verification, revocation/expiration tests against persisted QA events, assessment of dependency audit, and signed-off removable display safety and driver recruitment. PR remains draft; production unchanged.
+
+
+## December 18 — production dependency audit: SECURITY NO-GO
+
+User ran `npm audit --omit=dev` at PR #10 worktree and supplied report and exit code **1**:
+
+| Dependency | npm severity | Reported issue |
+| --- | --- | --- |
+| `next@16.3.2` | critical | Multiple Next.js advisories including unauthenticated RCE, image-optimization and cache/info-disclosure cases; npm audit reports remediation needs an upgrade outside the exact `16.3.2` range. |
+| `sharp` | high | libheif / librsvg vulnerability reports |
+| `source-map-js` | high | indexed source-map offsets causing event-loop DoS |
+| `baseline-browser-mapping` | moderate | malformed input causing process termination |
+| nested `semver` under sharp | moderate | RegExp denial of service |
+
+A clean build at `9a37b0d` **does not override this security gate**. Both `package.json` and the committed `package-lock.json` must be updated together; do not commit a manifest-only change that breaks `npm ci`. The audited `Next.js 16.3.2` is a pinned vulnerable production dependency. The public Next.js release list identifies `16.5.3` as the current stable release on December 18; evaluate that version plus matching `eslint-config-next@16.5.3`, then `npm audit fix` (without `--force`) on the isolated QA worktree. Preserve the lockfile and review changes, then rerun `npm ci`, `npm audit --omit=dev`, `npm test`, `npm run lint`, `npx tsc --noEmit`, `npm run build`. Do not automatically suppress high/critical advisories.
+
+**Status:** Security NO-GO, no third-party driver passenger QR launch, production deployment, remote database migration, or payouts. This entry records findings and required remediation; it does **not** claim any package upgrade is committed, tested, or deployed.

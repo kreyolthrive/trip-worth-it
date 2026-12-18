@@ -8,6 +8,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(currentDirectory, "."),
+      "server-only": path.resolve(currentDirectory, "tests/server-only-test-shim.ts"),
     },
   },
   test: {

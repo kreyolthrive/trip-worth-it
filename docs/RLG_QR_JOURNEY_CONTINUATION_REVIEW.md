@@ -348,3 +348,17 @@ A clean build at `9a37b0d` **does not override this security gate**. Both `packa
 Observed from user Mac QA worktree (uncommitted `package.json` + `package-lock.json` local changes): Node `v22.19.0`, npm `10.9.3`; installed `next@16.5.3` and `eslint-config-next@16.5.3`. `npm ci` exit 0, `npx tsc --noEmit` exit 0, `npm run build` exit 0, including **77/77 Vitest tests**, lint with **0 errors/3 warnings**, and Next.js page generation **19/19**. This upgrade **is only local**, and was not yet committed to the remote PR branch. `npm audit fix` failed with an npm resolver error `Cannot read properties of null (reading 'edgesOut')` (npm 10.9.3); no forced repair was performed.
 
 `npm audit --omit=dev` after local Next upgrade found **two production-tree vulnerabilities, exit 1**: `source-map-js` high (patched in 1.2.2), and `baseline-browser-mapping` moderate (patched in 2.11.0). Previously critical `next` and high `sharp` absent from this production-only report. npm still reported **19 total vulnerabilities including dev dependencies**; these must not be conflated with production-only count. Recommend local targeted transitive upgrades/overrides, regenerate and verify lockfile, rerun `npm ci`, production audit, tests/typecheck/build, review diffs, then commit/push separately when authorized. No release/hosted or driver field-test greenlight.
+
+
+## December 18 — clean production dependency audit after local overrides (user-executed)
+
+Observed Mac terminal evidence on a detached PR #10 worktree:
+
+- Installed `next@16.5.3` and `eslint-config-next@16.5.3`; `package.json` overrides pin `source-map-js@1.2.2` and `baseline-browser-mapping@2.11.0` (both shown by `npm ls`).
+- `npm audit --omit=dev`: **found 0 vulnerabilities, exit 0**.
+- `npm ci` succeeded, then 15/15 Vitest files and **77/77 tests** passed. `npx tsc --noEmit` completed without reported errors; `npm run build` completed with **exit 0**, Next 16.5.3 compiled and generated 19/19 pages; ESLint finished with 0 errors/3 warnings.
+- General `npm ci` reported **17 vulnerabilities across all dependencies including development-only tooling** (1 low, 10 moderate, 4 high, 2 critical). These findings must still be evaluated; do not equate production-only zero findings with zero risk from build tooling.
+- Local `git diff --stat`: modified **`package.json` and `package-lock.json`** (8 and 552 changed lines respectively); **not yet committed/pushed** to PR #10. User should preserve these two exact tested files together and push from detached HEAD to the PR branch only after confirming expected remote HEAD and preserving the changes. Do not regenerate lockfile independently from the tested package state.
+- Full historical migration replay, hosted/HTTPS proof validation, complete operator auth checks, field placement safety, production access and real-driver pilot remain **NO-GO**.
+
+This is user-reported execution evidence; no hosted deployment or remote dependency commit is claimed here.

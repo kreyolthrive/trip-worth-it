@@ -26,7 +26,17 @@ export default function PlacementAdminPage() {
    setInventory(await res.json() as Inventory);
   }catch(e){setError(e instanceof Error?e.message:"Inventory unavailable");}
  }
- useEffect(()=>{void load();},[]);
+ useEffect(()=>{
+  const controller=new AbortController();
+  void fetch("/internal/api/placements",{cache:"no-store",signal:controller.signal})
+   .then(async res=>{
+    if(!res.ok) throw Error("Preview placement inventory is unavailable");
+    return res.json() as Promise<Inventory>;
+   })
+   .then(data=>{if(!controller.signal.aborted)setInventory(data);})
+   .catch(e=>{if(!controller.signal.aborted)setError(e instanceof Error?e.message:"Inventory unavailable");});
+  return ()=>controller.abort();
+ },[]);
  async function submit(event:FormEvent) {
   event.preventDefault();
   setError(""); setBusy(true); setIssuedUrl(null);

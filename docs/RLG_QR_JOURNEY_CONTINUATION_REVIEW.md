@@ -299,3 +299,16 @@ User executed `bash tests/db/run-pr10-local-qa.sh` from detached PR #10 worktree
 - Transactional lifecycle assertions concluded with deliberate `ROLLBACK`. The disposable Docker QA container was removed; subsequent filtered `docker ps -a` showed none remaining.
 
 **Evidence limitation:** This is verified user-executed *minimal fixture* QA, not a complete historic-schema migration replay, independently run test here, full Supabase authorization behavior, PostgREST/HTTP integration, production security approval, CI pass, or payment/reward eligibility. Re-run and preserve the full logs after any material migration changes. PR #10 remains **DRAFT / NO-GO** for release. No production, hosted Supabase, deployment, merge or payments were changed.
+
+
+## December 18 — application QA, 77 Vitest passes and one type-check failure
+
+User Mac run from PR #10 checkout `b68cafc`:
+
+- `npm test`: **15/15 test files and 77/77 tests passed**, including route tests.
+- `npm run lint`: succeeded with **0 errors / 3 warnings** (one unused function and two Next.js `img` optimization warnings).
+- `npx tsc --noEmit`: failed with TS2554 in `app/internal/api/placements/route.test.ts:59` because the test passed a `NextRequest` to a now-zero-argument `GET()` handler.
+- `npm run build`: Vitest and lint phases passed, Next 16.3.2 compiled successfully, then failed at the same TypeScript error during type checking. **No passing complete build is claimed.**
+- Earlier install output reported 21 dependency vulnerabilities (1 low, 11 moderate, 6 high, 3 critical) for all dependencies. The run shows `npm audit --omit=dev` as a command but does not include its completed report; production dependency vulnerability severity is therefore **not established** from that command.
+
+Corrective draft commit `dba153c` updates the test to invoke `GET()`, aligned with the endpoint. Rerun TypeScript and complete build before field-testing QR codes. Technical blockers remain: full historical schema, isolated HTTP/Supabase integration, dependency vulnerability triage and platform-compliant removable displays. Pilot recruitment terms remain proposals only, no payments or live QR distribution authorized.

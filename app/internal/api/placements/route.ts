@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
 }
 
 /** Read-only operator inventory. Never returns token hashes, driver contact data or secrets. */
-export async function GET(req: NextRequest) {
+export async function GET() {
   if (process.env.RLG_ENVIRONMENT !== "preview" || process.env.VERCEL_ENV === "production")
     return denied(503, "Preview placement inventory is disabled");
   const previewRef = process.env.RLG_PREVIEW_SUPABASE_REF;

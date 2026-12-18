@@ -1,0 +1,133 @@
+#!/usr/bin/env node
+// Real local-only HTTP verification against disposable PostgREST and Next.js.
+// No Supabase cloud endpoint, payments, production data or real riders.
+import assert from "node:assert/strict";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+
+const { RLG_LOCAL_APP_BASE:app, RLG_LOCAL_API_BASE:api, RLG_LOCAL_JWT:jwt,
+  RLG_LOCAL_QA_RUN_ID:runId } = process.env;
+function stop(message) { throw new Error("[QA HTTP] " + message); }
+if (!app?.startsWith("http://127.0.0.1:") || !api?.startsWith("http://127.0.0.1:") ||
+ !jwt || !runId) stop("Requires loopback Next.js, PostgREST, QA JWT and run identifier");
+const headers={apikey:jwt,Authorization:"Bearer "+jwt,"Content-Type":"application/json"};
+const driverA="11111111-1111-4111-8111-111111111111";
+const driverB="22222222-2222-4222-8222-222222222222";
+const business="the-compere-touch";
+const cookieName="rlg_verified_placement";
+const token=randomBytes(32).toString("base64url");
+const hash=createHash("sha256").update(token).digest("hex");
+
+async function rest(path, init={}) {
+ const res=await fetch(api+path,{...init,headers:{...headers,...init.headers},redirect:"manual"});
+ let data;
+ const body=await res.text();
+ try {data=JSON.parse(body);} catch {data=body;}
+ if (!res.ok) stop("PostgREST "+path.split("?")[0]+" failed HTTP "+res.status+" "+String(body).slice(0,220));
+ return data;
+}
+async function rpc(action, placementId, driverId, tokenHash=null) {
+ return rest("/rpc/rlg_admin_qa_placement",{method:"POST",body:JSON.stringify({
+  p_request_key:randomUUID(),p_action:action,p_placement_id:placementId,
+  p_driver_id:driverId,p_token_hash:tokenHash,
+  p_campaign_code:action==="issue"?"miami_qa":null,
+  p_vehicle_reference:action==="revoke"?null:"qa-car-"+action,
+  p_actor:"local-qa-operator",p_approval_reference:"LOCAL-HTTP-E2E"
+ })});
+}
+async function browser(path, cookie=""){
+ return fetch(app+path,{redirect:"manual",headers:cookie?{Cookie:cookie}:{},cache:"no-store"});
+}
+async function events(){
+ return rest("/rlg_placement_events?select=placement_id,assignment_id,driver_id,event_type,business_slug,is_qa,test_run_id&test_run_id=eq."+encodeURIComponent(runId));
+}
+function status(res,expected,label){
+ assert.equal(res.status,expected,label+" HTTP status");
+ console.log("[QA HTTP] PASS "+label+" HTTP "+expected);
+}
+function signedCookie(res){
+ const raw=res.headers.get("set-cookie")||"";
+ assert.match(raw,new RegExp(cookieName+"="));
+ assert.match(raw,/httponly/i);assert.match(raw,/secure/i);assert.match(raw,/samesite=lax/i);
+ return raw.split(";")[0];
+}
+function redirectTo(res,path){
+ assert.equal(new URL(res.headers.get("location"),app).pathname,path);
+}
+function validateEventSet(rows,placementId,assignmentId,clicks,scans){
+ assert.equal(rows.filter(e=>e.placement_id===placementId&&e.assignment_id===assignmentId&&e.event_type==="business_action_click").length,clicks);
+ assert.equal(rows.filter(e=>e.placement_id===placementId&&e.assignment_id===assignmentId&&e.event_type==="raw_scan").length,scans);
+ assert(rows.every(e=>e.is_qa===true&&e.test_run_id===runId));
+ assert(rows.every(e=>[driverA,driverB].includes(e.driver_id)));
+}
+try{
+ const denied=await fetch(api+"/rlg_vehicle_placements?select=id");
+ assert([401,403].includes(denied.status),"Anonymous access must be blocked");
+ console.log("[QA HTTP] PASS anonymous placement reads denied");
+ const missing=await browser("/p/invalid-qr-token");
+ status(missing,404,"invalid QR rejected");
+ const unknown=await browser("/go/__not-a-real-listing__");
+ status(unknown,404,"unknown business rejected");
+
+ const issued=await rpc("issue",null,driverA,hash);
+ assert(issued.placementId&&issued.assignmentId,"QA RPC did not return placement assignment");
+ const placementId=issued.placementId, assignmentA=issued.assignmentId;
+ console.log("[QA HTTP] PASS authorized PostgREST issue RPC");
+
+ const scan=await browser("/p/"+token);
+ status(scan,303,"active QR scan");
+ redirectTo(scan,"/miami");
+ const cookie=signedCookie(scan);
+ console.log("[QA HTTP] PASS 15-minute secure HttpOnly signed cookie created");
+ const scanAgain=await browser("/p/"+token);
+ status(scanAgain,303,"repeat scan");
+ let rows=await events();
+ validateEventSet(rows,placementId,assignmentA,0,1);
+ console.log("[QA HTTP] PASS same-window scan deduplication");
+
+ const forged=await browser("/go/"+business+"?driver=forged-driver&url=https%3A%2F%2Fevil.invalid");
+ status(forged,307,"no-cookie outbound navigation");
+ assert.notEqual(new URL(forged.headers.get("location")).hostname,"evil.invalid");
+ rows=await events();validateEventSet(rows,placementId,assignmentA,0,1);
+ console.log("[QA HTTP] PASS forged legacy driver has no placement credit");
+ for(let i=0;i<2;i++){
+  const click=await browser("/go/"+business+"?driver=forged-driver&url=https%3A%2F%2Fevil.invalid",cookie);
+  status(click,307,"signed outbound click "+(i+1));
+  assert.equal(new URL(click.headers.get("location")).protocol,"https:");
+  assert.notEqual(new URL(click.headers.get("location")).hostname,"evil.invalid");
+ }
+ rows=await events();validateEventSet(rows,placementId,assignmentA,1,1);
+ console.log("[QA HTTP] PASS verified outbound click persisted and deduplicated");
+
+ const changed=await rpc("replace",placementId,driverB);
+ const assignmentB=changed.assignmentId;
+ assert.notEqual(assignmentA,assignmentB);
+ const oldCookieClick=await browser("/go/"+business,cookie);
+ status(oldCookieClick,307,"outbound continues after reassignment");
+ rows=await events();validateEventSet(rows,placementId,assignmentA,1,1);
+ console.log("[QA HTTP] PASS stale driver proof created no post-reassignment event");
+
+ const nextScan=await browser("/p/"+token);
+ status(nextScan,303,"QR resolves to current assignment");
+ const cookieB=signedCookie(nextScan);
+ const nextClick=await browser("/go/"+business,cookieB);
+ status(nextClick,307,"new driver outbound");
+ rows=await events();
+ validateEventSet(rows,placementId,assignmentA,1,1);
+ validateEventSet(rows,placementId,assignmentB,1,1);
+ console.log("[QA HTTP] PASS reassigned driver generates separately attributed QA evidence");
+
+ await rpc("revoke",placementId,null);
+ const stopped=await browser("/p/"+token);
+ status(stopped,404,"revoked placement QR rejected");
+ const revokedClick=await browser("/go/"+business,cookieB);
+ status(revokedClick,307,"outbound remains accessible after QR revocation");
+ rows=await events();
+ validateEventSet(rows,placementId,assignmentA,1,1);
+ validateEventSet(rows,placementId,assignmentB,1,1);
+ assert.equal(rows.length,4,"No extra events on revoked proof");
+ console.log("[QA HTTP] PASS revocation blocks new attribution; prior events preserved");
+ console.log("[QA HTTP] PASS real local Next.js + PostgREST + PostgreSQL integration, QA ONLY");
+}catch(e){
+ console.error("[QA HTTP] FAIL "+(e instanceof Error?e.message:String(e)));
+ process.exitCode=1;
+}

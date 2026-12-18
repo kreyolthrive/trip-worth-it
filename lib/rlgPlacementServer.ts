@@ -13,14 +13,25 @@ function config() {
  const productionRef=process.env.RLG_PRODUCTION_SUPABASE_REF;
  const url=process.env.SUPABASE_URL?.trim().replace(/\/$/,"");
  const key=process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
- if(!url||!key||!previewRef||!productionRef||previewRef===productionRef||previewRef==="rodtivwdexjxkdgjgpbl"||
- !/^[a-z0-9]{20}$/.test(previewRef)||!/^[a-z0-9]{20}$/.test(productionRef)||
- new URL(url).hostname!==`${previewRef}.supabase.co`)throw Error("Isolated Rider Local Guide preview database is required");
- return {url,key};
+ // Explicit loopback-only PostgREST adapter for disposable local integration QA.
+ // This cannot run inside Vercel or point to any remote/prod Supabase host.
+ const local = process.env.RLG_LOCAL_POSTGREST_QA === "I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA" &&
+   !process.env.VERCEL && !process.env.VERCEL_ENV &&
+   !!url && /^http:\/\/127\\.0\\.0\\.1:[0-9]{2,5}$/.test(url) &&
+   process.env.RLG_LOCAL_POSTGREST_KEY === key;
+ if (!local && (!url||!key||!previewRef||!productionRef||previewRef===productionRef||
+    previewRef==="rodtivwdexjxkdgjgpbl"||
+    !/^[a-z0-9]{20}$/.test(previewRef)||!/^[a-z0-9]{20}$/.test(productionRef)||
+    new URL(url).hostname!==`${previewRef}.supabase.co`)) {
+   throw Error("Isolated Rider Local Guide preview database is required");
+ }
+ if(local && (!key || key.length<32 || process.env.RLG_LOCAL_POSTGREST_KEY!==key))
+   throw Error("Disposable local PostgREST key missing");
+ return {url:url!,key:key!,local};
 }
 async function read<T>(table:"rlg_vehicle_placements"|"rlg_vehicle_assignments"|"drivers",query:string):Promise<T[]> {
- const {url,key}=config();
- const response=await fetch(`${url}/rest/v1/${table}?${query}`,{headers:{apikey:key,Authorization:`Bearer ${key}`},cache:"no-store",signal:AbortSignal.timeout(3500)});
+ const {url,key,local}=config();
+ const response=await fetch(`${url}${local?"":"/rest/v1"}/${table}?${query}`,{headers:{apikey:key,Authorization:`Bearer ${key}`},cache:"no-store",signal:AbortSignal.timeout(3500)});
  if(!response.ok)throw Error("Placement lookup failed");
  return response.json() as Promise<T[]>;
 }
@@ -64,8 +75,8 @@ export async function recordPlacementEvent(v:VerifiedPlacement,eventType:"raw_sc
  if(!qaRun || !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(qaRun))throw Error("A valid QA run identifier is required");
  if(businessSlug && !/^[a-z0-9][a-z0-9-]{0,99}$/.test(businessSlug))throw Error("Invalid business identifier");
  if(!idempotencyKey || !/^placement:(raw_scan|business_action_click):[a-f0-9]{64}$/.test(idempotencyKey))throw Error("Stable idempotency key required");
- const {url,key}=config();
- const response=await fetch(url+"/rest/v1/rlg_placement_events?on_conflict=idempotency_key",{method:"POST",headers:{apikey:key,Authorization:`Bearer ${key}`,"Content-Type":"application/json",Prefer:"return=minimal,resolution=ignore-duplicates"},body:JSON.stringify({
+ const {url,key,local}=config();
+ const response=await fetch(url+(local?"":"/rest/v1")+"/rlg_placement_events?on_conflict=idempotency_key",{method:"POST",headers:{apikey:key,Authorization:`Bearer ${key}`,"Content-Type":"application/json",Prefer:"return=minimal,resolution=ignore-duplicates"},body:JSON.stringify({
   placement_id:v.placementId,assignment_id:v.assignmentId,driver_id:v.driverId,campaign_code:v.campaignCode,
   event_type:eventType,business_slug:businessSlug||null,idempotency_key:idempotencyKey,
   is_qa:true,test_run_id:qaRun,

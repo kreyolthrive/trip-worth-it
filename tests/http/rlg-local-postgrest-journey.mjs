@@ -74,7 +74,22 @@ try{
  assert(issued.placementId&&issued.assignmentId,"QA RPC did not return placement assignment");
  const placementId=issued.placementId, assignmentA=issued.assignmentId;
  console.log("[QA HTTP] PASS authorized PostgREST issue RPC");
-
+ // Independently verify the issued row and assignment via the same REST API
+ // consumed by the local app. Print only statuses and counts, never QR hashes.
+ const placementRows = await rest("/rlg_vehicle_placements?select=id,status,metadata,campaign_code&token_hash=eq."+hash);
+ const assignmentRows = await rest("/rlg_vehicle_assignments?select=id,status,driver_id,valid_from,valid_until&placement_id=eq."+placementId);
+ const activeDriverRows = await rest("/drivers?select=id,status&id=eq."+driverA+"&status=eq.active");
+ assert.equal(placementRows.length,1,"issued QR placement available through service-role REST");
+ assert.equal(placementRows[0].id,placementId,"resolved placement ID matches issue RPC");
+ assert.equal(placementRows[0].status,"active","issued placement active");
+ assert.equal(placementRows[0].metadata?.qa_only,true,"QA-only metadata retained");
+ assert.equal(assignmentRows.length,1,"issued assignment available through service-role REST");
+ assert.equal(assignmentRows[0].id,assignmentA,"resolved assignment ID matches issue RPC");
+ assert.equal(assignmentRows[0].status,"active","issued assignment active");
+ assert.equal(assignmentRows[0].driver_id,driverA,"issued assignment driver identity");
+ assert.equal(activeDriverRows.length,1,"issued driver available and active through REST");
+ console.log("[QA HTTP] PASS placement, assignment, driver independently readable via PostgREST");
+ 
  const scan=await browser("/p/"+token);
  status(scan,303,"active QR scan");
  redirectTo(scan,"/miami");

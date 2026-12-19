@@ -120,3 +120,25 @@ docker ps -a --filter "name=rlg-e2e-"
 ```
 
 Inspect only the `[QA HTTP]` and `[rlg:placement:local-qa]` messages; these distinguish REST issuance visibility, invalid token or assignment timing, server configuration, and event-write rejection. No production, hosted Supabase, Vercel or existing Mac Supabase stack is touched. Keep PR #10 DRAFT/NO-GO until valid scan AND authoritative persisted QA scan/click, reassignment and revocation all pass.
+
+
+## December 19 — confirmed SQLSTATE 42501 on scan insert, local fixture privilege fix
+
+User Mac at `6284cc8` completed 77/77 tests, Next.js build, disposable fixture and both QR migrations. PostgREST issued the QA placement successfully and independently read its placement, assignment and driver; live `/p/[token]` returned HTTP 303 with a signed HttpOnly Secure 15-minute cookie; repeated scan also returned 303. Both scan event POST attempts failed with PostgREST HTTP 403, SQLSTATE **42501**, message **`permission denied for table drivers`**. Database event count remained **0** instead of expected 1; runner exited **1** and cleaned all `rlg-e2e-` containers.
+
+Root cause from inspected code: the newer `rlg_guard_placement_event_authority()` trigger verifies the active driver with `SELECT ... FROM public.drivers ... FOR SHARE` in the security-invoker trigger context. PostgreSQL requires **UPDATE privilege** to acquire that row lock. The **minimal disposable fixture** granted `service_role` only SELECT on `drivers`, which allowed the REST driver lookup but not the event trigger's locking read. This does not prove hosted database privileges are correct.
+
+Patch `51ee5ba` changes only `tests/db/rlg-pr10-local-fixture.sql` to grant `service_role` SELECT and UPDATE on synthetic `drivers`. It does **not** grant privileges to `anon` or `authenticated`, touch hosted schema or alter QR logic. Patch `5351c90` asserts in the disposable PG database that `service_role` has SELECT+UPDATE and that anonymous/authenticated roles lack UPDATE before starting PostgREST.
+
+**Patch not yet executed on user Mac.** Since only SQL fixture and shell preflight changed, the existing Next build can be reused. In `~/rlg-pr10-local-qa`:
+
+```bash
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash tests/http/run-local-postgrest-e2e.sh
+echo "Positive HTTP exit: $?"
+docker ps -a --filter "name=rlg-e2e-"
+```
+
+Required new evidence: persisted QA raw scan with deduplication, then signed business click, rebinding after reassignment and revocation with zero extra credit. If a new SQL privilege error occurs, do not expand grants indiscriminately; inspect trigger ownership and least privilege in this disposable fixture. Do not declare full Supabase historical migration replay, hosted RLS/Auth, HTTPS/mobile or any live pilot passed.

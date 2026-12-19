@@ -49,8 +49,12 @@ export async function resolvePlacementToken(token:string):Promise<VerifiedPlacem
  const placements=await read<Placement>("rlg_vehicle_placements",`select=id,status,campaign_code,metadata&token_hash=eq.${hash}&limit=1`);
  const placement=placements[0];
  if(!placement || placement.status!=="active" || placement.metadata?.qa_only!==true){ qaTrace("no active QA placement"); return null; }
- const now=new Date().toISOString();
- const assignments=await read<Assignment>("rlg_vehicle_assignments",`select=id,placement_id,driver_id,status,valid_from,valid_until&placement_id=eq.${placement.id}&status=eq.active&valid_from=lte.${encodeURIComponent(now)}&or=(valid_until.is.null,valid_until.gt.${encodeURIComponent(now)})&limit=2`);
+ // Ask PostgREST for the current active assignment only. The SQL partial
+ // unique index guarantees at most one active row per placement. Enforce the
+ // validity window again in isPlacementUsable() below: never allow a future
+ // or expired assignment to become valid because of a REST time-filter parse
+ // or clock precision difference across the Next.js and Postgres processes.
+ const assignments=await read<Assignment>("rlg_vehicle_assignments",`select=id,placement_id,driver_id,status,valid_from,valid_until&placement_id=eq.${placement.id}&status=eq.active&limit=2`);
  if(assignments.length!==1){ qaTrace(`expected one active assignment, got ${assignments.length}`); return null; }
  const assignment=assignments[0];
  if(!isPlacementUsable(placement,assignment)){ qaTrace("assignment timestamp validity failed"); return null; }

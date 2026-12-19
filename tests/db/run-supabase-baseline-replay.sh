@@ -47,11 +47,14 @@ echo "[REPLAY] Archived baseline: $(basename "$SNAP")"
 echo "[REPLAY] Tracked SQL migrations: $TOTAL"
 echo "[REPLAY] Isolated Supabase PostgreSQL image: $IMAGE"
 echo "[REPLAY] Docker --network none; no host ports; no volumes"
+echo "[REPLAY] Supabase image bootstrap user: supabase_admin (official image default)"
 # No docker volume, no docker compose, no Supabase CLI reset/push.
 docker run -d --name "$NAME" --network none \
- -e POSTGRES_USER=postgres \
+ -e POSTGRES_USER=supabase_admin \
  -e POSTGRES_PASSWORD=single-use-local-only \
+ -e PGPASSWORD=single-use-local-only \
  -e POSTGRES_DB=postgres \
+ -e PGDATABASE=postgres \
  "$IMAGE" >/dev/null
 
 READY=0

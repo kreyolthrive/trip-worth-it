@@ -152,3 +152,18 @@ docker ps --format '{{.Names}}'
 ```
 
 This script **does not start, stop or reset any Supabase stack, apply snapshots/migrations, change hosted resources, or upgrade CLI**. After the port preflight passes, inspect the complete dedicated config and services before deciding how to start the independent stack. All-eight migration replay remains OPEN; never run the historical snapshot against the existing `auth-stack`.
+
+
+## December 19 — Mailpit configuration section mismatch fixed
+
+User Mac fetched `f67b879` and ran the dedicated QA port-repair script. It safely exited **1 with no edits** because its strict parser expected `[inbucket].port` while the Supabase CLI **2.122.0**-generated configuration actually contains `[local_smtp].port`:
+
+```text
+[PORTS] Unexpected/missing config ports; no edits. extra=[('local_smtp', 'port')] missing=[('inbucket', 'port')]
+```
+
+All five original `auth-stack` containers remained up; no isolated QA stack started or migrations were applied.
+
+Fix `e9dfd71` recognizes the observed CLI v2.122.0 `[local_smtp]` port and, for older templates only, the alternative `[inbucket]` name. It explicitly rejects configurations containing **both** sections and still rejects all other unexpected/missing port keys before writing. Fix `874a9a4` aligns the first-run **creation** script with `[local_smtp]`; do not rerun creation on the already existing QA project.
+
+On Mac, fetch latest branch and rerun **only** `tests/db/repair-isolated-supabase-ports.sh`. Do not start Supabase until its result is 0 and all expected port values are confirmed. This patch is **not yet executed** by the user.

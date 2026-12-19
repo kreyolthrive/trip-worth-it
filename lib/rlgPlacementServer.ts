@@ -82,5 +82,17 @@ export async function recordPlacementEvent(v:VerifiedPlacement,eventType:"raw_sc
   is_qa:true,test_run_id:qaRun,
   metadata:{source:"verified_server_placement",environment:"preview"}
  }),cache:"no-store",signal:AbortSignal.timeout(3500)});
- if(!response.ok)throw Error("Placement event persistence failed");
+ if(!response.ok) {
+   // Diagnose ephemeral loopback QA without logging JWTs, raw QR tokens, or
+   // service-role credentials. Keep hosted application errors generic.
+   if (local) {
+     let issue: {code?:string;message?:string} = {};
+     try { issue = await response.json() as {code?:string;message?:string}; } catch {}
+     const code = typeof issue.code === "string" && /^[A-Z0-9]{3,12}$/.test(issue.code) ? issue.code : "UNKNOWN";
+     const message = typeof issue.message === "string"
+       ? issue.message.replace(/[^a-zA-Z0-9 _.,:()/-]/g, "?").slice(0,160) : "";
+     console.error("[rlg:placement:local-qa] event POST rejected",response.status,code,message);
+   }
+   throw Error("Placement event persistence failed");
+ }
 }

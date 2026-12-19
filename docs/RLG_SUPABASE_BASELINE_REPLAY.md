@@ -371,3 +371,18 @@ docker ps --format '{{.Names}}'
 \`\`\`
 
 **Do not paste credentials from CLI startup.** If the newly scoped stack still fails, do not retry indefinitely or weaken security; inspect the next concrete failure. Full archived schema plus eight migration replay, RLS/Auth and GitHub CI remain unverified.
+
+
+## December 19 — manual CLI invocation targeted WRONG project (shell-local DIR unset)
+
+User ran **directly in their Mac terminal**, rather than via the guarded startup wrapper:
+
+\`\`\`bash
+supabase start --workdir "$DIR" --output-format text --exclude logflare,vector
+\`\`\`
+
+No shell assignment to \`DIR\` had been made in that terminal. The variable was internal to a prior Bash script; script-scoped variables do **not** persist in the interactive shell. Supabase therefore discovered the **current repo** config instead of the dedicated QA workdir. Evidence: CLI attempted container \`supabase_db_trip-worth-it\`, not \`supabase_db_rlg-pr10-isolated-qa-20261219\`, and tried host port **127.0.0.1:54322**. Docker refused this because the original \`auth-stack\` database already uses that port. CLI reported a failed start and stopped the containers it had started; the state of any residual \`trip-worth-it\` resources is not yet independently verified.
+
+**Do not call \`supabase stop\`, \`db reset\`, or direct CLI start from the original repo.** First use read-only \`docker ps -a --format '{{.Names}}'\` and specifically check any \`supabase_*_trip-worth-it\` remnants before cleanup. The correct, explicit QA path is \`$HOME/rlg-pr10-isolated-qa-20261219\`; use the guarded \`tests/db/start-isolated-supabase-cli.sh\` rather than copying shell commands containing unresolved \`$DIR\`.
+
+This is an operator invocation/workdir error, not evidence of a broken migration nor a new Analytics failure. The archived snapshot and eight migrations remain NOT VERIFIED; PR stays DRAFT/NO-GO.

@@ -166,3 +166,20 @@ docker ps -a --filter "name=rlg-e2e-"
 ```
 
 Only local QA branch source changed; no hosted database or production access was performed. PR #10 remains draft / NO-GO.
+
+
+## December 19, 2026 — COMPLETE LOCAL POSITIVE HTTP E2E PASS (user Mac output)
+
+At branch commit `3e58db0d299d19890064f74fbb7a18bddeabf298` the user ran `npm run build` in `~/rlg-pr10-local-qa`, then `bash tests/http/run-local-postgrest-e2e.sh`. Their terminal output recorded:
+
+- `npm run build`: 15/15 Vitest files, **77/77 tests passed**; ESLint **0 errors / 3 warnings**; TypeScript and Next.js 16.5.3 production compilation succeeded; **19/19** static pages generated.
+- Disposable PostgreSQL 17 applied **minimal QA base fixture** plus `20261215160000_rlg_vehicle_placement_security.sql` and `20261215171000_rlg_vehicle_placement_admin_qa.sql`. Synthetic 2-driver/1-listing fixtures and local `service_role` row-lock privilege assertions passed.
+- Disposable PostgREST and Next.js responded on separate loopback ports.
+- Real HTTP script PASS: anonymous placement reads denied; invalid QR and unknown listing rejected; authorized QA issue RPC; issued placement, active assignment and driver independently readable.
+- Real HTTP script PASS: valid `/p/[token]` **303**, Secure HttpOnly SameSite=Lax signed 15-minute placement cookie; repeat scan **303**; exactly one persisted raw-scan event per assignment/window.
+- Real HTTP script PASS: unverified no-cookie `/go` redirect **307**, forged `driver` and arbitrary `url` parameters did not award placement credit or control redirect; two signed business redirects **307** with **one** persisted deduplicated QA click.
+- Real HTTP script PASS: replacement driver invalidated the prior driver's signed cookie, new scan/click correctly attributed to replacement driver, revocation blocked further QR scans and new attribution while preserving **four** earlier QA events (one scan + one click per assignment).
+- Runner printed `[QA HTTP] PASS real local Next.js + PostgREST + PostgreSQL integration, QA ONLY` and `[E2E] PASS disposable local positive-path QR integration`.
+- **Exit code 0** independently reported. `docker ps -a --filter name=rlg-e2e-` showed **zero** remaining QA containers. No hosted Supabase connection, real riders, payments, payout or production deployment.
+
+**Acceptance decision:** mark the **minimal-fixture disposable local QR HTTP positive-path integration** PASS, replacing all earlier failures as historical debugging notes. This is **NOT** full release approval. Remaining gates: complete historical Supabase migrations replay; actual hosted Supabase RLS/privileges and Auth/operator authentication; HTTPS SSO-protected preview with its own distinct hosted database and real phone scan; CI failure reconciliation; controlled edge cases beyond this harness (e.g., expired signed cookie, tampering); independent security signoff and user-authorized field pilot. PR stays DRAFT / NO-GO, and this PASS does not authorize production changes.

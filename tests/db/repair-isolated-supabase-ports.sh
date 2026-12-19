@@ -27,7 +27,8 @@ expected={
  ('db','port'):55422,
  ('db.pooler','port'):55429,
  ('studio','port'):55423,
- ('inbucket','port'):55424,
+ # CLI v2.122.0 generated [local_smtp], not [inbucket].
+ ('local_smtp','port'):55424,
  ('analytics','port'):55427,
 }
 optional={('db','shadow_port'):55420}
@@ -41,6 +42,11 @@ for line in text.splitlines(keepends=True):
         key=(section,m.group(1))
         if key in seen: raise SystemExit("[PORTS] Duplicate active port key: "+str(key))
         seen[key]=int(m.group(2))
+if ('inbucket','port') in seen:
+    if ('local_smtp','port') in seen:
+        raise SystemExit('[PORTS] Both Mailpit section names present; review manually')
+    # Support older config templates while retaining exact fail-closed audit.
+    expected[('inbucket','port')]=expected.pop(('local_smtp','port'))
 unknown=set(seen)-set(expected)-set(optional)
 missing=set(expected)-set(seen)
 if ('db','shadow_port') in seen:

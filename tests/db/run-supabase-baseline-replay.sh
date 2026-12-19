@@ -124,13 +124,17 @@ where t.relnamespace='public'::regnamespace
 and t.relname in ('drivers','rlg_vehicle_placements','rlg_vehicle_assignments','rlg_placement_events')
 and p.rolname in ('anon','authenticated','service_role')
 order by t.relname,p.rolname;
-select 'RPC:' || p.rolname || ':' || has_function_privilege(
-p.rolname,'public.rlg_admin_qa_placement(text,text,uuid,uuid,text,text,text,text,text)', 'EXECUTE')::text
-from pg_roles p
-where p.rolname in ('anon','authenticated','service_role')
+select 'RPC:' || p.rolname || ':' ||
+       pr.oid::regprocedure::text || ':EXECUTE=' ||
+       has_function_privilege(p.rolname,pr.oid,'EXECUTE')::text
+from pg_proc pr
+join pg_namespace ns on ns.oid=pr.pronamespace
+cross join pg_roles p
+where ns.nspname='public' and pr.proname='rlg_admin_qa_placement'
+and p.rolname in ('anon','authenticated','service_role')
 order by p.rolname;
 " || {
- echo "[REPLAY] Security inventory query failed; inspect RPC signature separately" >&2
+ echo "[REPLAY] Security inventory query failed; review PostgreSQL diagnostics" >&2
  exit 1
 }
 echo "[REPLAY] REPLAY COMPLETED; do not treat archived broad grants as approved"

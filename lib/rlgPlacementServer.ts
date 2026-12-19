@@ -7,6 +7,14 @@ type Driver = { id:string;status:string };
 export type VerifiedPlacement = { placementId:string;assignmentId:string;driverId:string;campaignCode:string };
 export const PLACEMENT_COOKIE="rlg_verified_placement";
 const TTL_MS=15*60*1000;
+function qaTrace(label: string) {
+  // No token, identifier, key or customer data are written to logs.
+  if (process.env.RLG_LOCAL_POSTGREST_QA === "I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA" &&
+      !process.env.VERCEL && !process.env.VERCEL_ENV &&
+      process.env.SUPABASE_URL?.startsWith("http://127.0.0.1:")) {
+    console.error("[rlg:placement:local-qa] lookup:", label);
+  }
+}
 function config() {
  if(process.env.RLG_ENVIRONMENT!=="preview" || process.env.VERCEL_ENV==="production")throw Error("Placement access requires isolated preview");
  const previewRef=process.env.RLG_PREVIEW_SUPABASE_REF;
@@ -32,22 +40,22 @@ function config() {
 async function read<T>(table:"rlg_vehicle_placements"|"rlg_vehicle_assignments"|"drivers",query:string):Promise<T[]> {
  const {url,key,local}=config();
  const response=await fetch(`${url}${local?"":"/rest/v1"}/${table}?${query}`,{headers:{apikey:key,Authorization:`Bearer ${key}`},cache:"no-store",signal:AbortSignal.timeout(3500)});
- if(!response.ok)throw Error("Placement lookup failed");
+ if(!response.ok) { qaTrace(`REST ${table} HTTP ${response.status}`); throw Error("Placement lookup failed"); }
  return response.json() as Promise<T[]>;
 }
 export async function resolvePlacementToken(token:string):Promise<VerifiedPlacement|null>{
  let hash:string;
- try{hash=hashPlacementToken(token);}catch{return null;}
+ try{hash=hashPlacementToken(token);}catch{qaTrace("token invalid shape");return null;}
  const placements=await read<Placement>("rlg_vehicle_placements",`select=id,status,campaign_code,metadata&token_hash=eq.${hash}&limit=1`);
  const placement=placements[0];
- if(!placement || placement.status!=="active" || placement.metadata?.qa_only!==true)return null;
+ if(!placement || placement.status!=="active" || placement.metadata?.qa_only!==true){ qaTrace("no active QA placement"); return null; }
  const now=new Date().toISOString();
  const assignments=await read<Assignment>("rlg_vehicle_assignments",`select=id,placement_id,driver_id,status,valid_from,valid_until&placement_id=eq.${placement.id}&status=eq.active&valid_from=lte.${encodeURIComponent(now)}&or=(valid_until.is.null,valid_until.gt.${encodeURIComponent(now)})&limit=2`);
- if(assignments.length!==1)return null;
+ if(assignments.length!==1){ qaTrace(`expected one active assignment, got ${assignments.length}`); return null; }
  const assignment=assignments[0];
- if(!isPlacementUsable(placement,assignment))return null;
+ if(!isPlacementUsable(placement,assignment)){ qaTrace("assignment timestamp validity failed"); return null; }
  const drivers=await read<Driver>("drivers",`select=id,status&id=eq.${assignment.driver_id}&status=eq.active&limit=1`);
- if(drivers.length!==1)return null;
+ if(drivers.length!==1){ qaTrace("no active driver"); return null; }
  return {placementId:placement.id,assignmentId:assignment.id,driverId:assignment.driver_id,campaignCode:placement.campaign_code};
 }
 export async function revalidatePlacementProof(token:string|undefined):Promise<VerifiedPlacement|null>{

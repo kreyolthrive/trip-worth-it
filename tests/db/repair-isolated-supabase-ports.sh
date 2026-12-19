@@ -25,12 +25,12 @@ if not id_match or id_match.group(1)!=name:
 expected={
  ('api','port'):55421,
  ('db','port'):55422,
- ('db','shadow_port'):55420,
  ('db.pooler','port'):55429,
  ('studio','port'):55423,
  ('inbucket','port'):55424,
  ('analytics','port'):55427,
 }
+optional={('db','shadow_port'):55420}
 seen={}
 section=None
 for line in text.splitlines(keepends=True):
@@ -41,8 +41,10 @@ for line in text.splitlines(keepends=True):
         key=(section,m.group(1))
         if key in seen: raise SystemExit("[PORTS] Duplicate active port key: "+str(key))
         seen[key]=int(m.group(2))
-unknown=set(seen)-set(expected)
+unknown=set(seen)-set(expected)-set(optional)
 missing=set(expected)-set(seen)
+if ('db','shadow_port') in seen:
+    expected[('db','shadow_port')]=optional[('db','shadow_port')]
 if unknown or missing:
     raise SystemExit(f"[PORTS] Unexpected/missing config ports; no edits. extra={sorted(unknown)} missing={sorted(missing)}")
 # Refuse any unexpected previous values, including manual divergent configs.

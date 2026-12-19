@@ -49,3 +49,25 @@ User launched Colima successfully, and Docker Engine 29.2.1 responded using the 
 Follow-up commit `464f8f5` changes this *test-only* PostgREST image to `public.ecr.aws/supabase/postgrest:v16.5`, a version already shown running in a **separate existing local stack** on the user's Mac. It removes the `--rm` option from the disposable PostgREST container to preserve exit details until the cleanup trap and prints inspect state/exit/error plus a bounded tail of startup logs on failure. It **does not** use or alter the existing `supabase_rest_auth-stack` container or existing local Supabase databases. This is a diagnostic and compatibility adjustment, **not yet verified by a rerun**.
 
 If PostgREST still fails, capture the full `[E2E]` failure and bounded diagnostics rather than repeatedly changing dependencies or wiping Colima. All application and database results before PostgREST startup remain separate acceptance evidence. Full historical migration replay and hosted HTTPS testing remain pending.
+
+
+## December 19 — PostgREST reached; initial RPC failure traced to fixture loading
+
+User ran the positive-path harness at `557b607` in the dedicated local QA worktree. Both migrations succeeded. PostgREST and Next.js each responded on loopback; the real HTTP script passed anonymous placement-table access denial, invalid QR 404, and unknown business 404. The first `rlg_admin_qa_placement` issue RPC returned HTTP 400 with PostgreSQL `Driver not active`, so **no positive QR issuance/scan/click was verified**. Runner exit code was **1**, and `docker ps -a --filter name=rlg-e2e-` confirmed disposable container cleanup.
+
+Diagnosis from inspecting the test harness: the synthetic QA driver/listing SQL was supplied to `docker exec` via a heredoc **without `-i`**, so Docker did not attach standard input and silently skipped the fixture rows; the existing script redirected psql output and did not assert row counts. This is a test-runner fixture-loading defect, **not evidence of an actual driver being suspended or the application incorrectly rejecting one**.
+
+Patch `aebfe66`: use `docker exec -i` for SQL fixture insertion, and assert that two synthetic drivers are active and one synthetic business listing exists before launching PostgREST. Fails closed with fixture details if absent. This is not yet verified by a new Mac execution.
+
+Next run from the QA worktree:
+
+```bash
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash tests/http/run-local-postgrest-e2e.sh
+echo "Positive HTTP exit: $?"
+docker ps -a --filter "name=rlg-e2e-"
+```
+
+No rebuild is necessary from this **shell-only** runner change when the earlier Next.js build exists and matches the application source. Full historical migration replay and hosted HTTPS remain separate acceptance gates.

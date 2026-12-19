@@ -91,7 +91,7 @@ for name in supabase_rest_auth-stack supabase_inbucket_auth-stack supabase_auth_
 done
 echo "[QA START] Existing auth-stack containers unchanged by preflight"
 echo "[QA START] Starting only the dedicated QA workdir"
-# CLI output may include secrets; redact before sharing.
+//
 supabase start --workdir "$DIR" --output-format text
 echo "[QA START] Container names:"
 docker ps --format '{{.Names}}' | grep -E 'auth-stack|rlg-pr10-isolated-qa-20261219' || true

@@ -4,7 +4,7 @@
 
 ## What this covers
 
-`tests/http/run-local-postgrest-e2e.sh` provisions PostgreSQL 17 in a temporary Docker container, applies the minimal base fixture and the two QR placement migrations in order, inserts **synthetic** active drivers and a synthetic approved business row, and runs PostgREST v12.2.12 with an ephemeral locally signed service-role JWT. Only its API port is published, on `127.0.0.1`. Next.js runs on a separate ephemeral loopback port with a narrowly restricted local-test adapter. The script removes the Docker network, containers, temporary output and Next process on exit.
+`tests/http/run-local-postgrest-e2e.sh` provisions PostgreSQL 17 in a temporary Docker container, applies the minimal base fixture and the two QR placement migrations in order, inserts **synthetic** active drivers and a synthetic approved business row, and runs PostgREST v16.5 with an ephemeral locally signed service-role JWT. Only its API port is published, on `127.0.0.1`. Next.js runs on a separate ephemeral loopback port with a narrowly restricted local-test adapter. The script removes the Docker network, containers, temporary output and Next process on exit.
 
 `tests/http/rlg-local-postgrest-journey.mjs` then exercises actual HTTP endpoints:
 
@@ -33,10 +33,19 @@ echo "Positive HTTP exit: $?"
 docker ps -a --filter "name=rlg-e2e-"
 ```
 
-Requires Colima/Docker to be running. May pull the public pinned `postgres:17` and `postgrest/postgrest:v12.2.12` images, which could require internet and time. **No actual successful run is claimed yet.** If it fails, preserve the full nonsecret log output; script must still remove its local containers.
+Requires Colima/Docker to be running. May pull the public pinned `postgres:17` and `public.ecr.aws/supabase/postgrest:v16.5` images, which could require internet and time. **No actual successful run is claimed yet.** If it fails, preserve the full nonsecret log output; script must still remove its local containers.
 
 ## Scope limitation / next release gates
 
 The base fixture is deliberately minimal. The *entire historical Rider Local Guide migration chain* remains unverified, and this disposable PostgREST simulates, but does **not** fully reproduce, Supabase Auth, hosted network controls, preview SSO, production credentials or client session behavior. The operator interface's Basic authentication is not covered by the positive-path script, which invokes its underlying QA RPC directly. No browser-phone HTTPS QR scan or real driver placement has been tested.
 
 Keep PR #10 **DRAFT / NO-GO**, no hosted Supabase project, no Vercel environment changes, no merge/deploy, no payouts and no driver QR distribution without separate approval.
+
+
+## December 19 — PostgREST startup failure in initial Mac run
+
+User launched Colima successfully, and Docker Engine 29.2.1 responded using the local Colima Unix socket. The first positive HTTP QA attempt on commit `a7bc25e` replayed the minimal fixture and both QR migrations successfully, but PostgREST did not become healthy; script reported `[E2E] PostgREST startup failed`, with `docker logs` unable to find the already auto-removed container. Exit code **1**. The disposable network and containers were cleaned up, and `docker ps -a --filter name=rlg-e2e-` was empty. No QR scan or authenticated REST assertions ran.
+
+Follow-up commit `464f8f5` changes this *test-only* PostgREST image to `public.ecr.aws/supabase/postgrest:v16.5`, a version already shown running in a **separate existing local stack** on the user's Mac. It removes the `--rm` option from the disposable PostgREST container to preserve exit details until the cleanup trap and prints inspect state/exit/error plus a bounded tail of startup logs on failure. It **does not** use or alter the existing `supabase_rest_auth-stack` container or existing local Supabase databases. This is a diagnostic and compatibility adjustment, **not yet verified by a rerun**.
+
+If PostgREST still fails, capture the full `[E2E]` failure and bounded diagnostics rather than repeatedly changing dependencies or wiping Colima. All application and database results before PostgREST startup remain separate acceptance evidence. Full historical migration replay and hosted HTTPS testing remain pending.

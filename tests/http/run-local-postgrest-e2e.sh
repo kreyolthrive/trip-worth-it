@@ -28,7 +28,7 @@ if [[ -n "${VERCEL:-}" || "${VERCEL_ENV:-}" || -n "${RLG_PREVIEW_SUPABASE_REF:-}
  echo "[E2E] Refusing inherited hosted environment variables" >&2; exit 2
 fi
 PG_IMAGE="postgres:17"
-PGRST_IMAGE="postgrest/postgrest:v12.2.12"
+PGRST_IMAGE="public.ecr.aws/supabase/postgrest:v16.5"
 RUN="rlg-e2e-$(date +%s)-$$"
 NET="$RUN-net"; PG="$RUN-db"; API="$RUN-rest"
 DB_PASS="local-only-do-not-reuse"
@@ -87,7 +87,7 @@ values ('44444444-4444-4444-8444-444444444444','the-compere-touch','QA synthetic
 SQL
 
 # The only port published by Docker is the loopback PostgREST test API.
-docker run --rm -d --name "$API" --network "$NET" \
+docker run -d --name "$API" --network "$NET" \
  -p "127.0.0.1:$API_PORT:3000" \
  -e "PGRST_DB_URI=postgres://postgres:$DB_PASS@$PG:5432/rlg_pr10_qa" \
  -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon \
@@ -98,7 +98,12 @@ for _ in $(seq 1 60); do
  if RLG_API_TEST_PORT="$API_PORT" node -e 'fetch("http://127.0.0.1:"+process.env.RLG_API_TEST_PORT+"/").then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))' >/dev/null 2>&1; then ready=1;break; fi
  sleep 1
 done
-if [[ "$ready" != 1 ]]; then echo "[E2E] PostgREST startup failed" >&2;docker logs "$API" 2>&1 | tail -n 35 >&2;exit 1;fi
+if [[ "$ready" != 1 ]]; then
+ echo "[E2E] PostgREST startup failed; capture container state before cleanup" >&2
+ docker inspect --format '[E2E] PostgREST state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}' "$API" >&2 || true
+ docker logs "$API" 2>&1 | tail -n 45 >&2 || true
+ exit 1
+fi
 echo "[E2E] PostgREST responded on loopback"
 
 # Only the Next server receives the ephemeral QA JWT; no keys are committed or printed.

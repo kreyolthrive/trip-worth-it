@@ -72,3 +72,27 @@ bash tests/db/run-supabase-baseline-replay.sh
 echo "Supabase baseline replay exit: $?"
 docker ps -a --filter "name=rlg-baseline-"
 ```
+
+
+## December 19 — image initializes but is not a complete Supabase bootstrap
+
+Mac run at commit `0cd00bd` corrected the initial bootstrap user to `supabase_admin`. The standalone Supabase Postgres image **did start successfully** and responded to the readiness query. The preflight returned `extensions-schema:vault-schema:anon:authenticated:service_role=true:false:false:false:false`; i.e., only the `extensions` schema was available, while `vault` and the three application API roles were absent. The script stopped *before* the archived SQL snapshot, returned **exit 1**, and removed its isolated container.
+
+**Interpretation:** This is a **platform bootstrap deficiency** in running the Supabase Postgres image alone; it does *not* mean any of the eight Rider Local Guide migrations failed. Never create ad-hoc empty `vault` schemas or `anon`/`authenticated`/`service_role` roles just to turn the test green: these roles and their grants/ownership form part of the security model.
+
+Supabase CLI changed significantly in November 2026 (v3 changed local defaults), and its current documentation offers **independently named local stacks** and a workflow for running multiple local projects. For fidelity, a new isolated CLI stack (separate name, directory, ports, and volumes) is preferred over adding fake bootstrap SQL to this standalone container. Before designing a safe runner, first discover the **actual CLI version and supported flags** on the user's Mac, without starting, stopping or resetting any stack.
+
+Safe read-only discovery commands:
+
+```bash
+cd ~/rlg-pr10-local-qa
+supabase --version
+supabase --help
+supabase start --help
+supabase stack --help
+docker ps --format '{{.Names}}'
+```
+
+If `supabase` is not installed, report that; do not use a guessed CLI version or automatically install/upgrade anything. Do not run `supabase start` from the existing repo root (where a different `auth-stack` is already present) before confirming its project identity, supported `--stack` and `--workdir` isolation flags, and unique ports. Do not run `supabase db reset`, `supabase stop` or `supabase stack destroy` on any existing project.
+
+**Gate result:** source baseline inventory PASS, prior minimal-fixture QR HTTP E2E PASS, **actual Supabase bootstrapped archival replay NOT VERIFIED**, 0/8 RLG SQL migrations attempted in this run.

@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# Disposable PostgreSQL 17 + PostgREST + real Next.js HTTP integration.
+# Uses only loopback-published ports and synthetic QA data. No cloud Supabase.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$ROOT"
+command -v docker >/dev/null || { echo "[E2E] Docker CLI missing" >&2; exit 2; }
+docker info >/dev/null 2>&1 || { echo "[E2E] Start Colima or Docker Desktop" >&2; exit 2; }
+command -v node >/dev/null || { echo "[E2E] Node.js missing" >&2; exit 2; }
+test -f .next/BUILD_ID || { echo "[E2E] Run npm run build first" >&2; exit 2; }
+for file in tests/db/rlg-pr10-local-fixture.sql \
+  supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql \
+  supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql \
+  tests/http/rlg-local-postgrest-journey.mjs; do
+ test -f "$file" || { echo "[E2E] Missing $file" >&2; exit 2; }
+done
+
+# Require an actual local Docker Unix socket; reject remote daemons.
+if [[ "${DOCKER_HOST:-}" == tcp://* || "${DOCKER_HOST:-}" == ssh://* ]]; then
+ echo "[E2E] Remote Docker daemon refused" >&2; exit 2
+fi
+ENDPOINT="$(docker context inspect --format '{{ .Endpoints.docker.Host }}' 2>/dev/null || true)"
+if [[ -n "$ENDPOINT" && "$ENDPOINT" != unix://* ]]; then
+ echo "[E2E] Non-local Docker endpoint refused" >&2; exit 2
+fi
+# Defensive: refuse inherited production credentials or environments.
+if [[ -n "${VERCEL:-}" || "${VERCEL_ENV:-}" || -n "${RLG_PREVIEW_SUPABASE_REF:-}" || -n "${RLG_PRODUCTION_SUPABASE_REF:-}" ]]; then
+ echo "[E2E] Refusing inherited hosted environment variables" >&2; exit 2
+fi
+PG_IMAGE="postgres:17"
+PGRST_IMAGE="public.ecr.aws/supabase/postgrest:v16.5"
+RUN="rlg-e2e-$(date +%s)-$$"
+NET="$RUN-net"; PG="$RUN-db"; API="$RUN-rest"
+DB_PASS="local-only-do-not-reuse"
+APP_PID=""
+TMP="$(mktemp -d)"
+cleanup() {
+ if [[ -n "$APP_PID" ]]; then kill "$APP_PID" >/dev/null 2>&1 || true; wait "$APP_PID" >/dev/null 2>&1 || true; fi
+ docker rm -f "$API" "$PG" >/dev/null 2>&1 || true
+ docker network rm "$NET" >/dev/null 2>&1 || true
+ rm -rf "$TMP"
+ echo "[E2E] Disposable processes, containers and network removed"
+}
+trap cleanup EXIT INT TERM
+get_port() {
+ node -e 'const s=require("node:net").createServer();s.listen(0,"127.0.0.1",()=>{process.stdout.write(String(s.address().port));s.close()})'
+}
+API_PORT="$(get_port)"
+APP_PORT="$(get_port)"
+if [[ "$API_PORT" == "$APP_PORT" ]]; then APP_PORT="$(get_port)"; fi
+JWT_SECRET="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(48).toString("hex"))')"
+QA_RUN_ID="$(node -e 'process.stdout.write(require("node:crypto").randomUUID())')"
+JWT="$(RLG_JWT_SECRET="$JWT_SECRET" node - <<'JS'
+const {createHmac}=require("node:crypto");
+const b64=o=>Buffer.from(JSON.stringify(o)).toString("base64url");
+const data=b64({alg:"HS256",typ:"JWT"})+"."+b64({role:"service_role",exp:Math.floor(Date.now()/1000)+1800});
+process.stdout.write(data+"."+createHmac("sha256",process.env.RLG_JWT_SECRET).update(data).digest("base64url"));
+JS
+)"
+echo "[E2E] Starting disposable PostgreSQL 17 + PostgREST on local Docker network"
+docker network create "$NET" >/dev/null
+docker run --rm -d --name "$PG" --network "$NET" \
+ -e POSTGRES_USER=postgres -e "POSTGRES_PASSWORD=$DB_PASS" -e POSTGRES_DB=rlg_pr10_qa \
+ "$PG_IMAGE" >/dev/null
+ready=0
+for _ in $(seq 1 90); do
+ if docker logs "$PG" 2>&1 | grep -q 'PostgreSQL init process complete; ready for start up.' && \
+   docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc 'select 1' 2>/dev/null | grep -qx '1'; then ready=1;break; fi
+ sleep 1
+done
+if [[ "$ready" != 1 ]]; then echo "[E2E] PostgreSQL startup failed" >&2; docker logs "$PG" 2>&1 | tail -n 35 >&2; exit 1; fi
+apply() {
+ echo "[E2E] Replay $1"
+ docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa < "$1" > "$TMP/migration.log" || { cat "$TMP/migration.log" >&2; exit 1; }
+}
+apply tests/db/rlg-pr10-local-fixture.sql
+apply supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql
+apply supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql
+
+# Synthetic QA fixtures only. No real drivers, user accounts or merchants.
+docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa <<'SQL' > "$TMP/fixtures.log"
+insert into public.drivers(id,driver_slug,city,status)
+values ('11111111-1111-4111-8111-111111111111','local-qa-driver-a','Miami','active'),
+('22222222-2222-4222-8222-222222222222','local-qa-driver-b','Fort Lauderdale','active');
+insert into public.rlg_businesses(id,slug,business_name,category,is_active)
+values ('44444444-4444-4444-8444-444444444444','the-compere-touch','QA synthetic listing','care',true);
+SQL
+
+# Docker exec must attach STDIN (-i) to apply the heredoc. Refuse a false
+# integration failure if the synthetic drivers or business were never loaded.
+FIXTURE_COUNT="$(docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc "
+select
+ (select count(*) from public.drivers
+  where id in ('11111111-1111-4111-8111-111111111111',
+               '22222222-2222-4222-8222-222222222222')
+    and status='active')::text || ':' ||
+ (select count(*) from public.rlg_businesses
+  where slug='the-compere-touch' and is_active=true)::text
+")"
+if [[ "$FIXTURE_COUNT" != "2:1" ]]; then
+ echo "[E2E] FAIL synthetic fixtures unavailable (expected 2 active drivers and 1 active listing; observed $FIXTURE_COUNT)" >&2
+ cat "$TMP/fixtures.log" >&2
+ exit 1
+fi
+echo "[E2E] PASS synthetic driver and listing fixture preflight"
+# The event authority trigger uses SELECT ... FOR SHARE on drivers.
+# PostgreSQL requires both SELECT and UPDATE privileges for that row lock.
+# Assert only the disposable service_role has sufficient rights.
+DRIVER_LOCK_OK="$(docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc "
+select has_table_privilege('service_role','public.drivers','SELECT')
+   and has_table_privilege('service_role','public.drivers','UPDATE')
+   and not has_table_privilege('anon','public.drivers','UPDATE')
+   and not has_table_privilege('authenticated','public.drivers','UPDATE')
+")"
+if [[ "$DRIVER_LOCK_OK" != "t" ]]; then
+ echo "[E2E] FAIL driver lock privileges for local QA event trigger" >&2
+ exit 1
+fi
+echo "[E2E] PASS isolated service-role driver row-lock privilege preflight"
+
+# The only port published by Docker is the loopback PostgREST test API.
+docker run -d --name "$API" --network "$NET" \
+ -p "127.0.0.1:$API_PORT:3000" \
+ -e "PGRST_DB_URI=postgres://postgres:$DB_PASS@$PG:5432/rlg_pr10_qa" \
+ -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon \
+ -e "PGRST_JWT_SECRET=$JWT_SECRET" -e PGRST_SERVER_HOST=0.0.0.0 \
+ "$PGRST_IMAGE" >/dev/null
+ready=0
+for _ in $(seq 1 60); do
+ if RLG_API_TEST_PORT="$API_PORT" node -e 'fetch("http://127.0.0.1:"+process.env.RLG_API_TEST_PORT+"/").then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))' >/dev/null 2>&1; then ready=1;break; fi
+ sleep 1
+done
+if [[ "$ready" != 1 ]]; then
+ echo "[E2E] PostgREST startup failed; capture container state before cleanup" >&2
+ docker inspect --format '[E2E] PostgREST state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}' "$API" >&2 || true
+ docker logs "$API" 2>&1 | tail -n 45 >&2 || true
+ exit 1
+fi
+echo "[E2E] PostgREST responded on loopback"
+
+# Only the Next server receives the ephemeral QA JWT; no keys are committed or printed.
+env -u VERCEL -u VERCEL_ENV \
+ RLG_ENVIRONMENT=preview RLG_LOCAL_POSTGREST_QA=I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA \
+ SUPABASE_URL="http://127.0.0.1:$API_PORT" SUPABASE_SERVICE_ROLE_KEY="$JWT" \
+ RLG_LOCAL_POSTGREST_KEY="$JWT" RLG_PLACEMENT_QA_RUN_ID="$QA_RUN_ID" \
+ RLG_PLACEMENT_SIGNING_KEY="$JWT_SECRET" \
+ RLG_PREVIEW_SUPABASE_REF= RLG_PRODUCTION_SUPABASE_REF= \
+ RLG_INTERNAL_USERNAME= RLG_INTERNAL_PASSWORD= \
+ node_modules/.bin/next start -H 127.0.0.1 -p "$APP_PORT" > "$TMP/next.log" 2>&1 &
+APP_PID=$!
+ready=0
+for _ in $(seq 1 60); do
+ if RLG_NEXT_TEST_PORT="$APP_PORT" node -e 'fetch("http://127.0.0.1:"+process.env.RLG_NEXT_TEST_PORT+"/").then(()=>process.exit(0),()=>process.exit(1))' >/dev/null 2>&1; then ready=1;break; fi
+ if ! kill -0 "$APP_PID" 2>/dev/null; then break; fi
+ sleep 1
+done
+if [[ "$ready" != 1 ]]; then echo "[E2E] Next.js startup failed" >&2;tail -n 35 "$TMP/next.log" >&2;exit 1;fi
+echo "[E2E] Next.js responded on loopback"
+RLG_LOCAL_APP_BASE="http://127.0.0.1:$APP_PORT" \
+ RLG_LOCAL_API_BASE="http://127.0.0.1:$API_PORT" \
+ RLG_LOCAL_JWT="$JWT" RLG_LOCAL_QA_RUN_ID="$QA_RUN_ID" \
+ node tests/http/rlg-local-postgrest-journey.mjs || { echo "[E2E] Next server last messages:" >&2; tail -n 25 "$TMP/next.log" >&2; exit 1; }
+echo "[E2E] PASS disposable local positive-path QR integration"
+echo "[E2E] NOT VERIFIED: complete historical Supabase migrations, hosted auth/RLS, SSO HTTPS, real passengers"

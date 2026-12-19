@@ -8,11 +8,12 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(currentDirectory, "."),
+      "server-only": path.resolve(currentDirectory, "tests/server-only-test-shim.ts"),
     },
   },
   test: {
     environment: "node",
-    include: ["lib/**/*.test.ts"],
+    include: ["lib/**/*.test.ts", "app/**/*.test.ts"],
     clearMocks: true,
   },
   cacheDir: "./node_modules/.vitest",

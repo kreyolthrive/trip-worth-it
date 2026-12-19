@@ -59,6 +59,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Reserved or invalid event metadata." }, { status: 400 });
   }
 
+  // Legacy public telemetry must not mint scan/referral identities during the
+  // verified-placement pilot. No service-role write from this untrusted endpoint.
+  if(process.env.RLG_ENVIRONMENT==="preview" && process.env.VERCEL_ENV!=="production"){
+    return NextResponse.json({ok:true,recorded:false,attributionVerified:false},{status:202});
+  }
+
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 

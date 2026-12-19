@@ -35,6 +35,16 @@ export async function GET(
 ) {
   const { driverSlug } = await context.params;
 
+  // During the verified-placement pilot, legacy human-readable slugs are not
+  // authenticated QR identities and must not create scan/referral telemetry.
+  if (process.env.RLG_ENVIRONMENT === "preview" && process.env.VERCEL_ENV !== "production") {
+    const destination = new URL("/miami", request.url);
+    const response = NextResponse.redirect(destination, 303);
+    response.headers.set("Cache-Control", "no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    return response;
+  }
+
   await trackQrScan(driverSlug);
 
   const url = new URL(request.url);

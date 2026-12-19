@@ -96,3 +96,25 @@ docker ps --format '{{.Names}}'
 If `supabase` is not installed, report that; do not use a guessed CLI version or automatically install/upgrade anything. Do not run `supabase start` from the existing repo root (where a different `auth-stack` is already present) before confirming its project identity, supported `--stack` and `--workdir` isolation flags, and unique ports. Do not run `supabase db reset`, `supabase stop` or `supabase stack destroy` on any existing project.
 
 **Gate result:** source baseline inventory PASS, prior minimal-fixture QR HTTP E2E PASS, **actual Supabase bootstrapped archival replay NOT VERIFIED**, 0/8 RLG SQL migrations attempted in this run.
+
+
+## December 19 — Supabase CLI v2 isolation discovery and preparation
+
+User Mac reports **Supabase CLI 2.122.0**; CLI v3.7.0 is offered but **not installed or needed**. `supabase start --help` supports `--workdir` and `--exclude`, but CLI v2 **has no `stack` subcommand**. Existing running Docker containers are `supabase_rest_auth-stack`, `supabase_inbucket_auth-stack`, `supabase_auth_auth-stack`, `supabase_kong_auth-stack`, and `supabase_db_auth-stack`. These must not be stopped, reset or reused.
+
+Added `tests/db/prepare-isolated-supabase-cli.sh` (`b74dcaa`) to create **only a new config directory**, `~/rlg-pr10-isolated-qa-20261219`, via `supabase init --workdir ... --yes` and set a distinct project identity plus API/DB/Studio/Inbucket ports `55421/55422/55423/55424`. The runner refuses an already existing destination and CLI versions other than the observed 2.122.0. It **never runs `supabase start`, `supabase stop`, `supabase db reset`, `supabase link`, or cloud commands** and doesn't copy the repo's migrations into the new project, avoiding premature automatic execution.
+
+On the user's Mac, prepare the separate config:
+
+```bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash tests/db/prepare-isolated-supabase-cli.sh
+echo "Isolated config preparation exit: $?"
+```
+
+**This is configuration preparation only**, not a successfully started Supabase-compatible environment. Inspect generated config, assess whether all port settings are unique and free, confirm that all original auth-stack containers remain unchanged, and only then consider a scoped `supabase start --workdir ~/rlg-pr10-isolated-qa-20261219` with `--exclude` or other supported v2 flags. Do not automatically apply the historical snapshot or mutations to an existing database. The archived snapshot includes broad `anon` privileges; reviewing RLS and access grants remains mandatory.
+
+The *standalone image* experiment remains blocked on missing vault schema and Supabase roles and was correctly cleaned up. Full historical migration replay is **not yet verified**.

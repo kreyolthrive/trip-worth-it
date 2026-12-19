@@ -285,3 +285,26 @@ echo "QA persistence inspection exit: $?"
 \`\`\`
 
 If QA volumes remain, inspect ownership and schema provenance before any startup/replay; **do not delete or reset any volume**, including ones that appear to belong to the QA project, until its data state is established. Existing local QR HTTP integration PASS is unaffected; full Supabase-compatible baseline plus 8 migrations remains NOT VERIFIED.
+
+
+## December 19 — read-only QA persistence check passed; guarded clean startup follows
+
+User Mac fetched \`4f0a7ef\` and ran \`tests/db/inspect-isolated-qa-persistence.sh\` with **exit code 0**. It found **no QA-named containers (running or stopped), Docker volumes or networks**. All five existing \`auth-stack\` containers remained running. Only the dedicated QA directory and \`supabase/.temp/start-secrets\` folder were listed. This is strong evidence that no QA-named infrastructure is retained, but it does not independently prove there are no anonymous Docker volumes or that any previous database state was fully removed.
+
+Updated \`tests/db/start-isolated-supabase-cli.sh\` (\`8f12222\`) to explicitly refuse **any residual QA-named container, volume, or network** before its guarded local startup attempt. It still checks exact project ID, seven dedicated ports, clean QA migrations/seed path, CLI v2.122.0, local Docker Unix endpoint, and the unchanged five \`auth-stack\` containers. Startup does not import the archived baseline or run any Rider Local Guide migrations.
+
+Next, from the QA worktree, fetch the current draft PR head, check shell syntax, and attempt *only* the isolated startup:
+
+\`\`\`bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash -n tests/db/start-isolated-supabase-cli.sh
+echo "Shell syntax exit: $?"
+bash tests/db/start-isolated-supabase-cli.sh
+echo "Isolated QA start exit: $?"
+docker ps --format '{{.Names}}'
+\`\`\`
+
+**Do not paste unredacted Supabase CLI output**, because startup can display API service-role keys and database credentials. If startup is unsuccessful, do not immediately retry: inspect QA-only container lifecycle first. No hosted, production or original local auth-stack changes are authorized. Full eight-migration replay remains NOT VERIFIED.

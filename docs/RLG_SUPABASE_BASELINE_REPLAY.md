@@ -118,3 +118,37 @@ echo "Isolated config preparation exit: $?"
 **This is configuration preparation only**, not a successfully started Supabase-compatible environment. Inspect generated config, assess whether all port settings are unique and free, confirm that all original auth-stack containers remain unchanged, and only then consider a scoped `supabase start --workdir ~/rlg-pr10-isolated-qa-20261219` with `--exclude` or other supported v2 flags. Do not automatically apply the historical snapshot or mutations to an existing database. The archived snapshot includes broad `anon` privileges; reviewing RLS and access grants remains mandatory.
 
 The *standalone image* experiment remains blocked on missing vault schema and Supabase roles and was correctly cleaned up. Full historical migration replay is **not yet verified**.
+
+
+## December 19 — CLI v2 isolated configuration created; port collision found and repair prepared
+
+User Mac executed `tests/db/prepare-isolated-supabase-cli.sh` at commit `18e117b`, creating `~/rlg-pr10-isolated-qa-20261219/supabase/config.toml` with dedicated project ID. Exit **0**; the existing five `supabase_*_auth-stack` containers remained running and unchanged. **No new QA Supabase stack was started.**
+
+The generated config still had active `port = 54324` (inbucket), `54329` (pooler), `54327` (analytics), and potentially a `db.shadow_port`, because the first preparation script only altered top-level API/DB/Studio sections. This is **not safe to start** alongside the existing Mailpit host binding at `127.0.0.1:54324`.
+
+Added `tests/db/repair-isolated-supabase-ports.sh` (`1ddcd99`, refined at `986abc0`) which runs **only against the previously created dedicated QA config**, checks its exact project ID, refuses symlinks or already-created QA database containers, audits every active section-scoped port, checks desired loopback bindings are available, and rewrites only this config to unique ports:
+
+| Setting | Port |
+| --- | ---: |
+| API | 55421 |
+| DB | 55422 |
+| DB shadow (when present) | 55420 |
+| Studio | 55423 |
+| Inbucket / Mailpit | 55424 |
+| Pooler | 55429 |
+| Analytics | 55427 |
+
+The original creation script was also corrected for future *new* QA projects (`532c902`). It must **not be rerun** for this existing directory, as it correctly refuses to overwrite it.
+
+Run **only the repair/preflight** in `~/rlg-pr10-local-qa` after fetching latest branch:
+
+```bash
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash tests/db/repair-isolated-supabase-ports.sh
+echo "Isolated port preflight exit: $?"
+docker ps --format '{{.Names}}'
+```
+
+This script **does not start, stop or reset any Supabase stack, apply snapshots/migrations, change hosted resources, or upgrade CLI**. After the port preflight passes, inspect the complete dedicated config and services before deciding how to start the independent stack. All-eight migration replay remains OPEN; never run the historical snapshot against the existing `auth-stack`.

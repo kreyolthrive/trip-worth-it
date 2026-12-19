@@ -103,6 +103,20 @@ if [[ "$FIXTURE_COUNT" != "2:1" ]]; then
  exit 1
 fi
 echo "[E2E] PASS synthetic driver and listing fixture preflight"
+# The event authority trigger uses SELECT ... FOR SHARE on drivers.
+# PostgreSQL requires both SELECT and UPDATE privileges for that row lock.
+# Assert only the disposable service_role has sufficient rights.
+DRIVER_LOCK_OK="$(docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc "
+select has_table_privilege('service_role','public.drivers','SELECT')
+   and has_table_privilege('service_role','public.drivers','UPDATE')
+   and not has_table_privilege('anon','public.drivers','UPDATE')
+   and not has_table_privilege('authenticated','public.drivers','UPDATE')
+")"
+if [[ "$DRIVER_LOCK_OK" != "t" ]]; then
+ echo "[E2E] FAIL driver lock privileges for local QA event trigger" >&2
+ exit 1
+fi
+echo "[E2E] PASS isolated service-role driver row-lock privilege preflight"
 
 # The only port published by Docker is the loopback PostgREST test API.
 docker run -d --name "$API" --network "$NET" \

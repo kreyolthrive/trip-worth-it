@@ -35,7 +35,12 @@ create table public.rlg_businesses (
 );
 alter table public.drivers enable row level security;
 alter table public.rlg_businesses enable row level security;
-grant select on public.drivers,public.rlg_businesses to service_role;
+-- Local Supabase service_role parity for the current event authority trigger:
+-- rlg_guard_placement_event_authority() checks drivers ... FOR SHARE.
+-- PostgreSQL requires UPDATE privilege to acquire this row lock.
+-- Grant only in this throwaway fixture; never grant this to anon/authenticated.
+grant select, update on public.drivers to service_role;
+grant select on public.rlg_businesses to service_role;
 create or replace function public.rlg_guard_driver_reward_update()
 returns trigger language plpgsql as $body$ begin return new;end $body$;
 create or replace function public.rlg_guard_monetization_event_update()

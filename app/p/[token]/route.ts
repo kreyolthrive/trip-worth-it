@@ -35,8 +35,18 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
     response.headers.set("Referrer-Policy", "no-referrer");
     response.headers.set("X-Robots-Tag", "noindex");
     return response;
-  } catch {
+  } catch (error) {
     // Never substitute a user-supplied driver slug for an unavailable placement lookup.
+    // Only an explicitly configured, loopback-only disposable QA run gets
+    // sanitized diagnostics. Never log raw QR token or environment secrets.
+    if (process.env.RLG_LOCAL_POSTGREST_QA === "I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA" &&
+        !process.env.VERCEL && !process.env.VERCEL_ENV &&
+        process.env.SUPABASE_URL?.startsWith("http://127.0.0.1:")) {
+      const reason = error instanceof Error
+        ? error.message.replace(/[^a-zA-Z0-9 _.,:()/-]/g, "?").slice(0,120)
+        : "unknown";
+      console.error("[rlg:placement:local-qa] QR entry failed:", reason);
+    }
     return unavailable();
   }
 }

@@ -33,3 +33,23 @@ The command may need to download the pinned Supabase PostgreSQL Docker image if 
 - **8/8 applied:** confirms *database SQL compatibility for this specific container setup only*. Separately validate RLS and grants under `anon`, `authenticated`, and `service_role`, real PostgREST and Auth API behavior, operator authentication and HTTPS/SSO, plus current GitHub CI status.
 
 **Status:** test runner has been committed to draft PR #10, but this Supabase-compatible archived-baseline replay has **not yet been executed** on the user's Mac. Local QR HTTP E2E remains PASS, historical migration acceptance remains OPEN.
+
+
+## December 19 — startup failure; diagnostics preserved on next run
+
+User Mac at commit `5427095` invoked the single-use Supabase PostgreSQL image `public.ecr.aws/supabase/postgres:17.11.0.006` with network disabled and no volumes/ports. The container **exited before readiness**. The runner's prior `docker run --rm` removed it before `docker logs` could inspect the failure (`can not get logs from container which is dead or marked for removal`). The script returned exit **1** and `docker ps -a --filter name=rlg-baseline-` confirmed no disposable container remained. **No archived baseline or migration SQL was attempted.**
+
+Patch `d3adf03` removes `--rm` for this single-use test container, keeps the existing trap-based `docker rm -f` cleanup, and on startup failure prints: Docker state/exit/error, image entrypoint and command (without env values), and the last 60 lines of container startup logs. It explicitly records that no SQL ran. The improved harness is **not yet rerun on the user's Mac**. Do not alter the existing local `supabase_*_auth-stack`, switch to the production project, or infer migration incompatibility from this container startup issue.
+
+After updating the isolated QA worktree, run:
+
+```bash
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash tests/db/run-supabase-baseline-replay.sh
+echo "Supabase baseline replay exit: $?"
+docker ps -a --filter "name=rlg-baseline-"
+```
+
+If startup still fails, use the new bounded Docker logs to decide whether full Supabase bootstrap needs a dedicated isolated CLI project rather than a standalone image; do not relax network/isolation boundaries merely to get a green result.

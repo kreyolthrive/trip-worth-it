@@ -22,10 +22,14 @@ fi
 ENDPOINT="$(docker context inspect --format '{{.Endpoints.docker.Host }}' 2>/dev/null || true)"
 [[ "$ENDPOINT" == unix://* ]] || { echo "[QA START] Refusing non-Unix Docker context" >&2; exit 2; }
 python3 - "$CFG" "$PROJECT" <<'PY'
-import pathlib,sys,tomllib,socket
+import pathlib,sys,socket
+try:
+ import tomllib
+except ImportError:
+ raise SystemExit('[QA START] Python 3.11+ is required for read-only TOML verification; no containers started')
 p=pathlib.Path(sys.argv[1])
 cfg=tomllib.loads(p.read_text())
-expected={("api","port"):55421,("db","port"):55422,("studio","port"):55423,("local_smtp","port"):55424,("db.pooler","port"):55429,("analytics","port"):55427}
+expected={("api","port"):55421,("db","port"):55422,("studio","port"):55423,("local_smtp","port"):55424,("db","pooler","port"):55429,("analytics","port"):55427}
 if cfg.get("project_id")!=sys.argv[2]:
  raise SystemExit("[QA START] Wrong QA project identity")
 for path,port in expected.items():

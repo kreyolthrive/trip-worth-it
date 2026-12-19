@@ -386,3 +386,38 @@ No shell assignment to \`DIR\` had been made in that terminal. The variable was 
 **Do not call \`supabase stop\`, \`db reset\`, or direct CLI start from the original repo.** First use read-only \`docker ps -a --format '{{.Names}}'\` and specifically check any \`supabase_*_trip-worth-it\` remnants before cleanup. The correct, explicit QA path is \`$HOME/rlg-pr10-isolated-qa-20261219\`; use the guarded \`tests/db/start-isolated-supabase-cli.sh\` rather than copying shell commands containing unresolved \`$DIR\`.
 
 This is an operator invocation/workdir error, not evidence of a broken migration nor a new Analytics failure. The archived snapshot and eight migrations remain NOT VERIFIED; PR stays DRAFT/NO-GO.
+
+
+## December 19 — reduced logging startup reached health checks; Node container images failed
+
+User's attached Mac CLI transcript from commit \`2a6162f\` shows the **correct isolated QA project** passed identity/port/no-residual/auth-stack checks and began Supabase CLI startup with \`--exclude logflare,vector\`. The CLI initialized the DB, seeded globals from \`roles.sql\`, started services and waited for health checks. Several services then failed health:
+
+- \`supabase_pg_meta_rlg-pr10-isolated-qa-20261219\`: Node v22.23.3 repeatedly reported \`ERR_INVALID_PACKAGE_CONFIG\` while reading \`/usr/src/app/node_modules/close-with-grace/package.json\`.
+- \`supabase_studio_rlg-pr10-isolated-qa-20261219\`: Node v22.23.3 repeatedly reported \`ERR_INVALID_PACKAGE_CONFIG\` for \`/app/apps/studio/package.json\`.
+- \`supabase_realtime_rlg-pr10-isolated-qa-20261219\`: CLI classified as unhealthy; user transcript does **not** establish the underlying Realtime cause.
+
+CLI stopped QA containers and returned exit **1**. Subsequent \`docker ps\` showed the five existing \`auth-stack\` containers, unchanged. **No RLG archived baseline or eight migration SQL files were run.** The preceding “no files matched pattern: supabase/seed.sql” message was not established as the fatal error.
+
+For the specific purpose of **database bootstrap, archived SQL replay, role and RLS inventory**, changed the guarded QA startup script at \`97872c4\` to use the documented CLI v2.122.0 \`--exclude\` list for every optional service, retaining only PostgreSQL:
+
+\`\`\`bash
+supabase start --workdir "$DIR" --output-format text \
+  --exclude gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+\`\`\`
+
+The script still refuses wrong project ID, cloud context, bound wildcard ports, residual QA-named containers/volumes/networks, and missing original \`auth-stack\` containers. This materially changes the test to a **database-only** QA bootstrap; it does NOT prove Auth, REST, Storage, Realtime, Studio, or any hosted behavior. Do not delete/pull replacement images merely to mask repeated \`ERR_INVALID_PACKAGE_CONFIG\` failures. This patch has **not** been executed on the user's Mac; confirm no residual QA resources before a controlled run.
+
+Next Mac commands (redact any displayed credentials):
+
+\`\`\`bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash -n tests/db/start-isolated-supabase-cli.sh
+bash tests/db/start-isolated-supabase-cli.sh
+echo "QA database-only start exit: $?"
+docker ps --format '{{.Names}}'
+\`\`\`
+
+If startup succeeds, **first run the read-only** \`tests/db/inspect-running-isolated-supabase.sh\` to check platform role/schema presence and whether Rider Local Guide public tables already exist. Do not restore the archived historical snapshot until that state has been reviewed. Full 8/8 SQL migration replay and independent security/CI approval remain NOT VERIFIED.

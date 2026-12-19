@@ -60,3 +60,10 @@ echo "Baseline inspection exit: $?"
 ```
 
 **Gate result:** historical migration replay **BLOCKED: pre-migration baseline absent**, not a completed eight-migration pass. Existing separate local minimal-fixture QR HTTP E2E **PASS** is unaffected. GitHub Actions CI remains a distinct unverified failed gate.
+
+
+## December 19 — archived baseline inspection PASSED (read-only)
+
+User Mac fetched and detached-checkout `c1b3321`, ran `bash tests/db/inspect-history-baseline.sh`, and reported **exit code 0**. The read-only script found the archived table definitions `rlg_businesses`, `drivers`, and `business_actions` in `supabase/schema-snapshots/20260819145556_remote_schema.sql`. It also flagged Supabase-managed `supabase_vault` and `pg_stat_statements` extensions, `supabase_realtime` publication dependency, and broad historical public-table permissions. No database queries or writes occurred.
+
+**Interpretation:** baseline discovery and inventory is **PASS**, but snapshot restorability, security equivalence, and all-eight migration replay are **NOT VERIFIED**. The original pristine PostgreSQL attempt failed at migration 1/8 because pre-existing `rlg_businesses` was absent; that remains the historical replay gate. The archived snapshot must not be run against existing auth-stack or hosted databases, especially without reviewing historical grants. Continue with a separate, disposable Supabase-compatible bootstrap and audit of grants and RLS; do not mask issues with synthetic replacements.

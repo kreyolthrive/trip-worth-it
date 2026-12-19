@@ -90,12 +90,14 @@ for name in supabase_rest_auth-stack supabase_inbucket_auth-stack supabase_auth_
  fi
 done
 echo "[QA START] Existing auth-stack containers unchanged by preflight"
-echo "[QA START] Starting the dedicated QA workdir without optional logging services"
-# Supabase CLI v2.122.0 supports excluding Logflare and Vector.
-# Database schema, roles and RLS can be audited without those services.
-# This is NOT a full-featured local Supabase stack acceptance test.
+echo "[QA START] Starting the dedicated QA workdir in database-only mode"
+# Supabase CLI 2.122.0 start --help explicitly lists each excluded service.
+# Realtime, pg-meta and Studio failed health checks with ERR_INVALID_PACKAGE_CONFIG
+# in their own Node.js image files; they are not needed for SQL replay.
+# This is NOT a full-service Supabase Auth/API/Realtime validation.
 # Supabase CLI may print secrets. Redact before sharing.
-supabase start --workdir "$DIR" --output-format text --exclude logflare,vector
+EXCLUDED="gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor"
+supabase start --workdir "$DIR" --output-format text --exclude "$EXCLUDED"
 echo "[QA START] Container names:"
 docker ps --format '{{.Names}}' | grep -E 'auth-stack|rlg-pr10-isolated-qa-20261219' || true
 echo "[QA START] No archived schema or Rider Local Guide SQL applied by this wrapper"

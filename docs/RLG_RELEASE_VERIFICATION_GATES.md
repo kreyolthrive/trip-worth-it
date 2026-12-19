@@ -42,3 +42,21 @@ Use the GitHub website's [Actions page](https://github.com/kreyolthrive/trip-wor
 - Establish an **isolated hosted preview database** distinct from `rodtivwdexjxkdgjgpbl` only with explicit budget/hosting authorization and validated branch-scoped credentials, before phone QR testing.
 
 **Decision:** Local minimal-fixture QR HTTP E2E **PASS**; full-history, Supabase integration security, CI, HTTPS and field pilot **NOT YET APPROVED**.
+
+
+## December 19 — full-history diagnostic: STOPPED AT ORIGINAL BASELINE DEPENDENCY
+
+The user executed `bash tests/db/run-full-history-diagnostic.sh` at commit `3ca33ae`. The runner inventoried **8** migration files, oldest `20260820180222_rlg_monetization_foundation.sql`, newest `20261215171000_rlg_vehicle_placement_admin_qa.sql`. On a fresh, network-isolated PostgreSQL 17 instance, the very first migration stopped with `ERROR: relation "public.rlg_businesses" does not exist`. **0 of 8** migrations applied successfully; runner exit **1**. The `rlg-history-` container was removed as designed.
+
+Repository inspection identified an older checked-in baseline, `supabase/schema-snapshots/20260819145556_remote_schema.sql`, containing definitions for `public.rlg_businesses`, `public.drivers` and `public.business_actions`. The oldest tracked migration is therefore **not self-contained on empty PostgreSQL**; it assumes an existing base schema. The snapshot also references Supabase-managed extensions `supabase_vault` and `pg_stat_statements`, `supabase_realtime` publication, and carries historical broad grants (including `GRANT ALL ON TABLE public.rlg_businesses TO anon`). Its presence is **not proof that it is safe to restore wholesale**, nor evidence it includes every full-platform prerequisite or recent RLS rules.
+
+A new **read-only** baseline inspector, `tests/db/inspect-history-baseline.sh`, checks those archived prerequisites and flags public grants. It **has not been run on the Mac**; it does not change any database. The next true full-history acceptance requires provisioning a *new, disposable Supabase-compatible* environment, independently reviewing the snapshot/role grants, restoring a faithful baseline if authorized, and then applying all eight migrations. Do not run the snapshot directly on the existing local `auth-stack`, any hosted DB, or production; no `supabase db reset` or `supabase db push` on persistent projects.
+
+Run the safe read-only preflight after fetching latest PR head:
+
+```bash
+bash tests/db/inspect-history-baseline.sh
+echo "Baseline inspection exit: $?"
+```
+
+**Gate result:** historical migration replay **BLOCKED: pre-migration baseline absent**, not a completed eight-migration pass. Existing separate local minimal-fixture QR HTTP E2E **PASS** is unaffected. GitHub Actions CI remains a distinct unverified failed gate.

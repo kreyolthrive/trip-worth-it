@@ -78,13 +78,31 @@ apply supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql
 apply supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql
 
 # Synthetic QA fixtures only. No real drivers, user accounts or merchants.
-docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa <<'SQL' > "$TMP/fixtures.log"
+docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa <<'SQL' > "$TMP/fixtures.log"
 insert into public.drivers(id,driver_slug,city,status)
 values ('11111111-1111-4111-8111-111111111111','local-qa-driver-a','Miami','active'),
 ('22222222-2222-4222-8222-222222222222','local-qa-driver-b','Fort Lauderdale','active');
 insert into public.rlg_businesses(id,slug,business_name,category,is_active)
 values ('44444444-4444-4444-8444-444444444444','the-compere-touch','QA synthetic listing','care',true);
 SQL
+
+# Docker exec must attach STDIN (-i) to apply the heredoc. Refuse a false
+# integration failure if the synthetic drivers or business were never loaded.
+FIXTURE_COUNT="$(docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc "
+select
+ (select count(*) from public.drivers
+  where id in ('11111111-1111-4111-8111-111111111111',
+               '22222222-2222-4222-8222-222222222222')
+    and status='active')::text || ':' ||
+ (select count(*) from public.rlg_businesses
+  where slug='the-compere-touch' and is_active=true)::text
+")"
+if [[ "$FIXTURE_COUNT" != "2:1" ]]; then
+ echo "[E2E] FAIL synthetic fixtures unavailable (expected 2 active drivers and 1 active listing; observed $FIXTURE_COUNT)" >&2
+ cat "$TMP/fixtures.log" >&2
+ exit 1
+fi
+echo "[E2E] PASS synthetic driver and listing fixture preflight"
 
 # The only port published by Docker is the loopback PostgREST test API.
 docker run -d --name "$API" --network "$NET" \

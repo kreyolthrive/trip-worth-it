@@ -70,9 +70,18 @@ fi
 if [[ -f "$DIR/supabase/seed.sql" ]]; then
  echo "[QA START] Unexpected QA seed file; refusing execution" >&2; exit 2
 fi
-if docker ps -a --format '{{.Names}}' | grep -Fxq "supabase_db_$PROJECT"; then
- echo "[QA START] QA database exists; refusing duplicate startup" >&2; exit 2
+# Refuse ANY residual QA resources before attempting a clean isolated start.
+# This protects against partially initialized services and named data volumes.
+if docker ps -a --format '{{.Names}}' | grep -Fq "_$PROJECT"; then
+ echo "[QA START] QA containers already exist; inspect them before restarting" >&2; exit 2
 fi
+if docker volume ls --format '{{.Name}}' | grep -Fq "$PROJECT"; then
+ echo "[QA START] QA-named data volume still exists; inspect schema provenance first" >&2; exit 2
+fi
+if docker network ls --format '{{.Name}}' | grep -Fq "$PROJECT"; then
+ echo "[QA START] QA-named Docker network still exists; inspect before startup" >&2; exit 2
+fi
+echo "[QA START] PASS no residual QA-named containers, volumes or networks"
 for name in supabase_rest_auth-stack supabase_inbucket_auth-stack supabase_auth_auth-stack supabase_kong_auth-stack supabase_db_auth-stack; do
  if ! docker ps --format '{{.Names}}' | grep -Fxq "$name"; then
   echo "[QA START] Existing auth-stack changed ($name missing); refusing startup" >&2; exit 2

@@ -167,3 +167,34 @@ All five original `auth-stack` containers remained up; no isolated QA stack star
 Fix `e9dfd71` recognizes the observed CLI v2.122.0 `[local_smtp]` port and, for older templates only, the alternative `[inbucket]` name. It explicitly rejects configurations containing **both** sections and still rejects all other unexpected/missing port keys before writing. Fix `874a9a4` aligns the first-run **creation** script with `[local_smtp]`; do not rerun creation on the already existing QA project.
 
 On Mac, fetch latest branch and rerun **only** `tests/db/repair-isolated-supabase-ports.sh`. Do not start Supabase until its result is 0 and all expected port values are confirmed. This patch is **not yet executed** by the user.
+
+
+## December 19 — isolated QA port audit PASS; guarded startup prepared
+
+User Mac at commit `cfddb2c` executed `tests/db/repair-isolated-supabase-ports.sh` with **exit 0**. It confirmed the correct project ID `rlg-pr10-isolated-qa-20261219`, and validated/updated the following active section-scoped port keys:
+
+- `api.port=55421`
+- `db.port=55422`
+- `db.shadow_port=55420`
+- `db.pooler.port=55429`
+- `studio.port=55423`
+- `local_smtp.port=55424`
+- `analytics.port=55427`
+
+The validator confirmed the desired loopback bindings were available; it only modified the dedicated QA config. All five existing `supabase_*_auth-stack` containers were unchanged. No QA services, snapshot, or migrations were started.
+
+Added `tests/db/start-isolated-supabase-cli.sh` (`bc4c535`, refined at `27e3917`) to start **only the dedicated CLI 2.122.0 QA workdir**, after fail-closed checks for project ID, every expected port, free host bindings, clean new workdir (no migrations or seed), local Docker context, absence of cloud environment variables, and intact existing `auth-stack`. It invokes `supabase start --workdir "$HOME/rlg-pr10-isolated-qa-20261219"` only after those gates and does not execute archived SQL. Supabase CLI startup output may display credentials; **do not share unredacted keys or DB passwords** in chat.
+
+To start the dedicated QA stack from `~/rlg-pr10-local-qa` after fetching the latest PR branch, run:
+
+```bash
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+
+bash tests/db/start-isolated-supabase-cli.sh
+echo "Isolated QA stack startup exit: $?"
+docker ps --format '{{.Names}}'
+```
+
+If the CLI start returns nonzero, inspect only the QA-specific containers and sanitized errors; do not stop or reset the existing auth-stack or loosen authentication. **This startup harness is committed but has not yet been run on the user's Mac.** Its success would prove an independent platform bootstrap only; archived baseline replay + eight migrations + privilege/RLS review remain separate release gates.

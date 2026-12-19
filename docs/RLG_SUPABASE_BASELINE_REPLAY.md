@@ -53,3 +53,22 @@ docker ps -a --filter "name=rlg-baseline-"
 ```
 
 If startup still fails, use the new bounded Docker logs to decide whether full Supabase bootstrap needs a dedicated isolated CLI project rather than a standalone image; do not relax network/isolation boundaries merely to get a green result.
+
+
+## December 19 — confirmed Docker bootstrap account mismatch
+
+Mac run at `7550f73` started the official Supabase Postgres `17.11.0.006` image and captured a container exit **2**. Logs show initdb succeeded, the internal temporary PostgreSQL server reached readiness, and the official `/docker-entrypoint-initdb.d/migrate.sh` then failed: `FATAL: role "supabase_admin" does not exist`. **No archived snapshot or RLG migrations executed**. The disposable container was removed.
+
+Previous runner incorrectly set `POSTGRES_USER=postgres` on an image whose bootstrap scripts assume the `supabase_admin` database role. Patch `e8523c4` uses `POSTGRES_USER=supabase_admin` for the *isolated throwaway image only*, maintaining the same ephemeral password, `--network none`, no ports, no mounts and cleanup trap. The official migration sequence may create the `postgres` login/roles needed by the subsequent `psql -U postgres` commands; the test must verify this rather than assume success.
+
+**Not yet rerun on Mac**. The next run will show whether the image can finish bootstrapping, whether it has the required Supabase roles and extensions, and whether the archived snapshot then replays. Do not modify existing Supabase containers to supply missing roles.
+
+```bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash tests/db/run-supabase-baseline-replay.sh
+echo "Supabase baseline replay exit: $?"
+docker ps -a --filter "name=rlg-baseline-"
+```

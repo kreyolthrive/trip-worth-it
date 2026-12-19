@@ -308,3 +308,23 @@ docker ps --format '{{.Names}}'
 \`\`\`
 
 **Do not paste unredacted Supabase CLI output**, because startup can display API service-role keys and database credentials. If startup is unsuccessful, do not immediately retry: inspect QA-only container lifecycle first. No hosted, production or original local auth-stack changes are authorized. Full eight-migration replay remains NOT VERIFIED.
+
+
+## December 19 — independent QA startup failed to publish Analytics on 0.0.0.0:55427
+
+User Mac on \`5f749f9\` passed shell syntax, the dedicated seven-port loopback checks, QA residual-resource guard, and unchanged \`auth-stack\` container preflight. CLI v2.122.0 successfully entered database initialization, ran \`roles.sql\` and began starting the separate QA services, but Docker refused the **Analytics wildcard host bind** \`0.0.0.0:55427/tcp\`: \`address already in use\`. CLI shut the newly launched QA services down; its exit was **1**. A follow-up \`docker ps\` showed only the original five \`auth-stack\` containers. \`no files matched pattern: supabase/seed.sql\` also appeared; it is not presently identified as the fatal cause. **No archived baseline or eight RLG migration SQL files were applied.**
+
+Root cause of the preflight miss: testing \`127.0.0.1:55427\` availability does not prove Docker can bind \`0.0.0.0:55427\`, since a wildcard listener or another interface can conflict. A concurrent branch update to \`tests/db/start-isolated-supabase-cli.sh\` at \`936eead\` has already changed the guarded Python test to a **wildcard IPv4 bind** for each port; this is stronger but has **not been rerun** on the user's Mac. The actual owner of port 55427 is still UNKNOWN.
+
+Added read-only \`tests/db/inspect-qa-analytics-port.sh\` (\`aae140d\`) to show macOS \`lsof\` listener on 55427, Docker published-port names, remaining QA containers and named resources, and original auth-stack names. It does not kill or change anything. **Run this diagnostic before altering a port or restarting the stack.**
+
+\`\`\`bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash tests/db/inspect-qa-analytics-port.sh
+echo "Analytics port inspection exit: $?"
+\`\`\`
+
+If a legitimate host process owns 55427, the preferred resolution is moving **only the isolated QA analytics port** to an independently verified free port in its dedicated config (plus updating expected-port guards); never kill the host process or alter existing \`auth-stack\`. If the listener is stale/transient, re-run the wildcard preflight only after confirming state. A clean startup still needs independent bootstrap/role/schema checks and then the separately reviewed archive + 8 migration replay.

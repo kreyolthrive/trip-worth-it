@@ -198,3 +198,30 @@ docker ps --format '{{.Names}}'
 ```
 
 If the CLI start returns nonzero, inspect only the QA-specific containers and sanitized errors; do not stop or reset the existing auth-stack or loosen authentication. **This startup harness is committed but has not yet been run on the user's Mac.** Its success would prove an independent platform bootstrap only; archived baseline replay + eight migrations + privilege/RLS review remain separate release gates.
+
+
+## December 19 — QA startup stopped at malformed generated Python preflight
+
+The user fetched PR HEAD `f174eb2` and ran `tests/db/start-isolated-supabase-cli.sh`. The embedded Python interpreter stopped at line 4 with `SyntaxError: unterminated string literal`. The script exited **1**, before any `supabase start` command; `docker ps` still showed the original five `auth-stack` containers only.
+
+Inspection of the committed shell file found that its embedded Python here-document was truncated and malformed, including an incomplete regular expression. This is a **test harness defect**, not Supabase startup, SQL migration, or deployment failure.
+
+Fixed in `4645481`: rewrote the entire preflight with a complete single Python heredoc that reads the dedicated QA config, requires the exact project identity and seven port keys/values, checks loopback availability, validates original `auth-stack` container presence, and only then starts the isolated CLI workdir. The fetched GitHub file was checked for one `<<'PY'` opener and one standalone `PY` closing delimiter, plus full checks and start invocation. The updated script **has not been run on the user's Mac**.
+
+For an additional **syntax-only** check before executing the new QA startup, run:
+
+```bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+
+bash -n tests/db/start-isolated-supabase-cli.sh
+echo "Shell syntax exit: $?"
+
+bash tests/db/start-isolated-supabase-cli.sh
+echo "QA startup exit: $?"
+docker ps --format '{{.Names}}'
+```
+
+Supabase CLI startup may output keys/passwords; **redact before sharing**. This guarded startup still does not apply the archived schema snapshot or any of the eight RLG migrations. The previous local real QR HTTP E2E remains PASS; full migration history and release gates remain OPEN.

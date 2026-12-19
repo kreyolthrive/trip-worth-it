@@ -96,3 +96,27 @@ docker ps -a --filter "name=rlg-e2e-"
 ```
 
 If it fails again, collect the `[rlg:placement:local-qa] event POST rejected` status/code/message and the labeled `[QA HTTP] FAIL` without exposing any JWT, raw QR token or private database URL. No hosted database, preview SSO, production or financial action was changed. Full historical replay, client HTTPS and real-passenger validation remain NO-GO.
+
+
+## December 19 — 404 on QR entry after successful issuance (latest Mac evidence)
+
+At commit `a4a34f4`, the dedicated Mac QA runner again replayed both placement migrations and loaded two synthetic active drivers plus one active test listing. PostgREST and Next.js started, denied anonymous placement reads, and rejected invalid token/unknown business. The QA issuance RPC **passed**, but the immediately following real QR scan returned **404 rather than 303**. Runner exit was **1**; disposable resources were removed. This run never reached the scan-event POST diagnostic, so the earlier missing scan persistence issue is **still open**. No claim of successful positive path.
+
+Added targeted QA-only diagnostic/replay checks:
+- `0317b53`: local-loopback-only placement resolver logs a short reason for invalid token, absent active placement, missing/multiple active assignment, failed assignment timing, inactive driver or PostgREST read non-2xx. No token, hash, row identifiers, JWT, or key logged.
+- `8a4a8e2`: after QA issuance RPC, the driver script independently queries placement, assignment and active driver via PostgREST and asserts the expected active QA data before calling `/p/[token]`. Errors are identified at the REST layer.
+- `3464df3`: the QR route records only a bounded sanitized exception reason in explicit local loopback QA; hosted behavior still returns generic 404.
+
+These changes require a Next.js rebuild before rerunning. In `~/rlg-pr10-local-qa`:
+
+```bash
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+npm run build
+bash tests/http/run-local-postgrest-e2e.sh
+echo "Positive HTTP exit: $?"
+docker ps -a --filter "name=rlg-e2e-"
+```
+
+Inspect only the `[QA HTTP]` and `[rlg:placement:local-qa]` messages; these distinguish REST issuance visibility, invalid token or assignment timing, server configuration, and event-write rejection. No production, hosted Supabase, Vercel or existing Mac Supabase stack is touched. Keep PR #10 DRAFT/NO-GO until valid scan AND authoritative persisted QA scan/click, reassignment and revocation all pass.

@@ -328,3 +328,24 @@ echo "Analytics port inspection exit: $?"
 \`\`\`
 
 If a legitimate host process owns 55427, the preferred resolution is moving **only the isolated QA analytics port** to an independently verified free port in its dedicated config (plus updating expected-port guards); never kill the host process or alter existing \`auth-stack\`. If the listener is stale/transient, re-run the wildcard preflight only after confirming state. A clean startup still needs independent bootstrap/role/schema checks and then the separately reviewed archive + 8 migration replay.
+
+
+## December 19 — port 55427 read-only owner inspection found no active listener
+
+User Mac at commit \`7052d88\` ran \`tests/db/inspect-qa-analytics-port.sh\` with exit **0**. \`lsof -nP -iTCP:55427 -sTCP:LISTEN\` produced no listeners; no running Docker container published 55427. QA containers (including stopped), QA-named volumes, and QA-named networks were all absent. The same five original \`auth-stack\` containers were still running.
+
+The earlier \`0.0.0.0:55427\` Docker bind failure may have been transient (for example during startup/teardown), but the owner at failure time is **not known**, and the check does not prove the port can never conflict. The current guarded startup script on this branch already preflights **wildcard 0.0.0.0 binds** on all seven dedicated ports (commit \`936eead\`), unlike the previous localhost-only version.
+
+A single controlled retry is reasonable; if the bind fails again, **stop retrying**, collect the read-only port report and QA lifecycle data, then consider moving only QA Analytics to a newly verified free port. Do not stop unrelated Mac processes, alter existing auth-stack, or reset any database. From the dedicated QA worktree after fetching latest branch:
+
+\`\`\`bash
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash -n tests/db/start-isolated-supabase-cli.sh
+bash tests/db/start-isolated-supabase-cli.sh
+echo "QA startup exit: $?"
+docker ps --format '{{.Names}}'
+\`\`\`
+
+**Redact any generated service-role keys or database passwords printed by Supabase startup.** Archived schema and eight migrations are still NOT VERIFIED. The startup script is already updated for wildcard checks, but this retry has **not** been run on the user's Mac.

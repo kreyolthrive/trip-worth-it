@@ -56,13 +56,15 @@ for line in text.splitlines():
         seen[key] = int(match.group(2))
 if seen != required:
     raise SystemExit("[QA START] QA ports differ from approved configuration: " + str(seen))
+# Docker publishes service ports on 0.0.0.0, not just 127.0.0.1.
+# Check that exact bind target, and refuse any port race/conflict.
 for port in required.values():
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         try:
-            sock.bind(("127.0.0.1", port))
+            sock.bind(("0.0.0.0", port))
         except OSError as exc:
-            raise SystemExit("[QA START] Port unavailable: " + str(port) + " " + str(exc))
-print("[QA START] PASS isolated identity and seven port checks")
+            raise SystemExit("[QA START] Wildcard host port unavailable: " + str(port) + " " + str(exc))
+print("[QA START] PASS isolated identity and seven wildcard IPv4 port checks")
 PY
 if [[ -d "$DIR/supabase/migrations" ]] && find "$DIR/supabase/migrations" -maxdepth 1 -type f -name '*.sql' -print -quit | grep -q .; then
  echo "[QA START] Unexpected QA migrations; refusing automatic execution" >&2; exit 2

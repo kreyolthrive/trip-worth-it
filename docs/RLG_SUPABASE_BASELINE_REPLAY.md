@@ -225,3 +225,24 @@ docker ps --format '{{.Names}}'
 ```
 
 Supabase CLI startup may output keys/passwords; **redact before sharing**. This guarded startup still does not apply the archived schema snapshot or any of the eight RLG migrations. The previous local real QR HTTP E2E remains PASS; full migration history and release gates remain OPEN.
+
+
+## December 19 — independent QA DB exists already; do NOT rerun startup
+
+User Mac at `9421efd` ran `bash -n tests/db/start-isolated-supabase-cli.sh` successfully (exit **0**), then the guarded startup script stopped in Python port preflight: `[QA START] Port unavailable: 55422 [Errno 48] Address already in use` (exit **1**). Docker then showed three QA containers already running: `supabase_db_rlg-pr10-isolated-qa-20261219`, `supabase_studio_rlg-pr10-isolated-qa-20261219`, and `supabase_storage_rlg-pr10-isolated-qa-20261219`, alongside all five existing `auth-stack` containers. **The guarded script did not start these QA containers during this attempt**: they predated its start action (the port preflight failed first), and their origin/initialization state has not been independently confirmed.
+
+The occupied 55422 port is consistent with the already-running QA database, not proof of a conflict with the preexisting `auth-stack`. Do NOT rerun `start-isolated-supabase-cli.sh` or `supabase start`, and do NOT stop or reset any stack without examining state. Added `tests/db/inspect-running-isolated-supabase.sh` (`08e0182`): a **read-only** inventory requiring the exact isolated project ID and database container, checking runtime health/host port bindings and querying role/schema/table presence via `docker exec` on that specific QA DB. It does **not** start, reset, apply SQL, contact cloud, or touch the original `auth-stack`.
+
+After fetching latest draft PR head:
+
+```bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash tests/db/inspect-running-isolated-supabase.sh
+echo "Isolated QA inspection exit: $?"
+docker ps --format '{{.Names}}'
+```
+
+If the read-only query fails or tables already exist, **do not** replay the archived snapshot yet. The existing QA database needs state and provenance review first. The local minimal-fixture HTTP journey remains PASS; the complete baseline + eight migrations still NOT VERIFIED.

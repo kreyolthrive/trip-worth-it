@@ -443,3 +443,14 @@ echo "QA database inspection exit: $?"
 \`\`\`
 
 The inspector prints only Docker container status/host-port mapping, role and schema presence, and existing RLG public table existence; it does not apply migrations. After inspection, review whether the archived snapshot is compatible with the initialized Supabase platform schemas and examine historical \`anon\` grants before replay. Original \`auth-stack\` remains untouched; PR stays draft, historical 8/8 RLS/CI production approval NOT VERIFIED.
+
+
+## December 19 — running isolated QA database: read-only bootstrap inspection PASS
+
+User Mac at PR SHA \`1d34862\` ran \`tests/db/inspect-running-isolated-supabase.sh\` against the explicit container \`supabase_db_rlg-pr10-isolated-qa-20261219\`; the script exited **0**. PostgreSQL container is running **healthy**. All four Supabase roles \`anon\`, \`authenticated\`, \`service_role\` and \`supabase_admin\` exist. All four platform schemas \`auth\`, \`storage\`, \`extensions\` and \`vault\` exist. The Rider Local Guide tables \`public.drivers\`, \`public.rlg_businesses\`, \`public.business_actions\` and \`public.rlg_vehicle_placements\` were **absent**. The five preexisting \`auth-stack\` containers remained running separately.
+
+**Important security finding:** Docker's QA database port mapping shows both \`0.0.0.0:55422\` and \`[::]:55422\` with CLI default development credentials. This is **not localhost-only** and must be restricted by network/firewall policy before replaying archived SQL containing broad historical public grants. Do not expose or port forward the QA port, do not reuse credentials outside this disposable environment, and do not assume prior port-binding preflight protects against external connections.
+
+**Gate outcomes:** local minimal-fixture QR HTTP E2E PASS, isolated database-only bootstrap and read-only role/schema/table inspection PASS. **Full archived schema plus eight historical migrations NOT YET REPLAYED.** A compatible baseline is plausible but must be separately reviewed, especially its public grants and platform-schema DDL. No QA baseline restore, existing \`auth-stack\` changes, cloud Supabase changes or production deployment has occurred.
+
+Next preparation should add a strict exact-QA-container replay gate and verify that only the intended, trusted local environment can reach the QA DB. Report the first archived snapshot error separately from migration errors; don't issue \`db reset\`, \`db push\` or replay onto the existing \`auth-stack\`.

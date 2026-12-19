@@ -48,7 +48,7 @@ echo "[REPLAY] Tracked SQL migrations: $TOTAL"
 echo "[REPLAY] Isolated Supabase PostgreSQL image: $IMAGE"
 echo "[REPLAY] Docker --network none; no host ports; no volumes"
 # No docker volume, no docker compose, no Supabase CLI reset/push.
-docker run --rm -d --name "$NAME" --network none \
+docker run -d --name "$NAME" --network none \
  -e POSTGRES_USER=postgres \
  -e POSTGRES_PASSWORD=single-use-local-only \
  -e POSTGRES_DB=postgres \
@@ -63,8 +63,13 @@ for _ in $(seq 1 100); do
  sleep 1
 done
 if [[ "$READY" != 1 ]]; then
- echo "[REPLAY] Supabase PostgreSQL image did not initialize; last container output:" >&2
- docker logs "$NAME" 2>&1 | tail -n 35 >&2 || true
+ echo "[REPLAY] Supabase PostgreSQL image did not initialize. Capturing state before cleanup:" >&2
+ docker inspect --format '[REPLAY] Container state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}' "$NAME" >&2 || true
+ echo "[REPLAY] Image entrypoint/cmd (no environment values):" >&2
+ docker image inspect --format '[REPLAY] Entrypoint={{json .Config.Entrypoint}} Cmd={{json .Config.Cmd}}' "$IMAGE" >&2 || true
+ echo "[REPLAY] Last 60 lines of container output:" >&2
+ docker logs "$NAME" 2>&1 | tail -n 60 >&2 || true
+ echo "[REPLAY] STOP: no archived snapshot or SQL migration attempted" >&2
  exit 1
 fi
 echo "[REPLAY] PASS standalone Supabase PostgreSQL image readiness"

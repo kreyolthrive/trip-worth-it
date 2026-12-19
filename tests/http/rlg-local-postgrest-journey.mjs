@@ -2,7 +2,7 @@
 // Real local-only HTTP verification against disposable PostgREST and Next.js.
 // No Supabase cloud endpoint, payments, production data or real riders.
 import assert from "node:assert/strict";
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 const { RLG_LOCAL_APP_BASE:app, RLG_LOCAL_API_BASE:api, RLG_LOCAL_JWT:jwt,
   RLG_LOCAL_QA_RUN_ID:runId } = process.env;
@@ -54,8 +54,10 @@ function redirectTo(res,path){
  assert.equal(new URL(res.headers.get("location"),app).pathname,path);
 }
 function validateEventSet(rows,placementId,assignmentId,clicks,scans){
- assert.equal(rows.filter(e=>e.placement_id===placementId&&e.assignment_id===assignmentId&&e.event_type==="business_action_click").length,clicks);
- assert.equal(rows.filter(e=>e.placement_id===placementId&&e.assignment_id===assignmentId&&e.event_type==="raw_scan").length,scans);
+ assert.equal(rows.filter(e=>e.placement_id===placementId&&e.assignment_id===assignmentId&&e.event_type==="business_action_click").length,clicks,
+   "persisted QA business clicks for expected placement/assignment");
+ assert.equal(rows.filter(e=>e.placement_id===placementId&&e.assignment_id===assignmentId&&e.event_type==="raw_scan").length,scans,
+   "persisted QA scans for expected placement/assignment");
  assert(rows.every(e=>e.is_qa===true&&e.test_run_id===runId));
  assert(rows.every(e=>[driverA,driverB].includes(e.driver_id)));
 }

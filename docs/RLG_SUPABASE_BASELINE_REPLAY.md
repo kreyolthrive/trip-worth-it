@@ -266,3 +266,22 @@ echo "QA lifecycle inspection exit: $?"
 \`\`\`
 
 Do not call \`supabase start\`, \`supabase stop\`, \`db reset\`, or repeat migration replay until the separate QA environment's lifecycle and data state are confirmed. Full archive + 8/8 migration replay remains **NOT VERIFIED**; prior local QR HTTP integration remains **PASS**.
+
+
+## December 19 — QA Docker containers absent, persistence state still unknown
+
+User Mac fetched \`2e9ea24\` and ran \`tests/db/inspect-isolated-qa-lifecycle.sh\` successfully, **exit 0**. Docker \`ps -a\` showed **no retained QA containers**, while the original five \`auth-stack\` containers were still running with healthy Auth, Mailpit, Kong and PostgreSQL. The separate QA directory still contains \`supabase/.branches\`, \`supabase/.temp\`, \`supabase/.temp/start-secrets\`, and \`supabase/snippets\`. No database query, archived schema replay, or migrations were performed.
+
+The QA containers' absence by itself does **not** establish that the separate database's Docker volume was deleted or that its SQL state is empty. Added \`tests/db/inspect-isolated-qa-persistence.sh\` (\`3f34a3c\`), a **read-only** inventory of QA-named Docker containers, volumes, networks, and workdir directories; it does not show secrets, delete volumes, start containers, or access production. The persistence check is **not yet run** on the user's Mac.
+
+From \`~/rlg-pr10-local-qa\` after fetching latest PR branch:
+
+\`\`\`bash
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash tests/db/inspect-isolated-qa-persistence.sh
+echo "QA persistence inspection exit: $?"
+\`\`\`
+
+If QA volumes remain, inspect ownership and schema provenance before any startup/replay; **do not delete or reset any volume**, including ones that appear to belong to the QA project, until its data state is established. Existing local QR HTTP integration PASS is unaffected; full Supabase-compatible baseline plus 8 migrations remains NOT VERIFIED.

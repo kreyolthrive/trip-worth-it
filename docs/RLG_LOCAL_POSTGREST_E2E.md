@@ -71,3 +71,28 @@ docker ps -a --filter "name=rlg-e2e-"
 ```
 
 No rebuild is necessary from this **shell-only** runner change when the earlier Next.js build exists and matches the application source. Full historical migration replay and hosted HTTPS remain separate acceptance gates.
+
+
+## December 19 — valid QR succeeds but scan event persistence fails (Mac run)
+
+At PR SHA `41fbf68`, user ran the disposable positive integration harness. PostgreSQL/QA fixtures/two migrations, PostgREST and Next.js all started; anonymous REST placement read denied; invalid QR/unknown listing returned 404; **authorized QA placement issuance RPC passed**, valid QR scan returned **303** and minted secure HttpOnly signed 15-minute cookie; repeat scan also returned 303. However, the first persisted QA scan count assertion failed (**expected 1, observed 0**) and Next logged `[rlg:placement] scan telemetry was not persisted` twice. The HTTP runner returned **exit 1** and removed all disposable containers/networks.
+
+**Interpretation:** A successful 303/secure cookie is *not* proof of stored scan attribution. The failure occurs at the QR server's PostgREST POST to `rlg_placement_events`, rather than placement lookup, authorization, or issuance. The exact REST/SQL error was not exposed by the original generic logger; it is **not yet proved** whether this is a PostgREST request, database trigger, role/privilege or conflict-header issue.
+
+QA diagnostic patches:
+- `0e84ec4`: in *explicit loopback-only QA mode* log bounded, sanitized PostgREST error status/code/message when writing an event fails; existing hosted errors remain generic.
+- `a98414a`: label expected scan/click count assertions so a retry identifies precisely which persisted record type is absent; remove a now-unused test import.
+
+A rebuild is **required** to incorporate the server-side logger. From the dedicated clean QA worktree:
+
+```bash
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+npm run build
+bash tests/http/run-local-postgrest-e2e.sh
+echo "Positive HTTP exit: $?"
+docker ps -a --filter "name=rlg-e2e-"
+```
+
+If it fails again, collect the `[rlg:placement:local-qa] event POST rejected` status/code/message and the labeled `[QA HTTP] FAIL` without exposing any JWT, raw QR token or private database URL. No hosted database, preview SSO, production or financial action was changed. Full historical replay, client HTTPS and real-passenger validation remain NO-GO.

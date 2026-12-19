@@ -34,7 +34,7 @@ p=Path(sys.argv[1]); project=sys.argv[2]
 text=p.read_text()
 text,n=re.subn(r'(?m)^project_id\s*=.*$',f'project_id = "{project}"',text,count=1)
 if n != 1: raise SystemExit("Could not find exactly one project_id")
-ports={'api':55421,'db':55422,'studio':55423,'inbucket':55424}
+ports={'api':55421,'db':55422,'db.pooler':55429,'studio':55423,'inbucket':55424,'analytics':55427}
 section=None
 used=set()
 lines=[]
@@ -45,7 +45,7 @@ for line in text.splitlines(keepends=True):
         line=re.sub(r'^port\s*=\s*\d+',f'port = {ports[section]}',line,count=1)
         used.add(section)
     lines.append(line)
-if not {'api','db','studio'}.issubset(used):
+if not {'api','db','studio','inbucket','db.pooler','analytics'}.issubset(used):
     raise SystemExit(f"Expected API/DB/Studio sections: found {sorted(used)}")
 p.write_text(''.join(lines))
 print("[ISOLATION] Prepared dedicated project ID and ports:",ports)
@@ -55,4 +55,4 @@ grep -E '^project_id =|^port = ' "$CONFIG"
 echo "[ISOLATION] Existing Docker containers (read-only):"
 docker ps --format '{{.Names}}'
 echo "[ISOLATION] PREPARED ONLY. No Supabase containers started, stopped, or reset."
-echo "[ISOLATION] Next gate: inspect generated config and verify all ports are free."
+echo "[ISOLATION] Next gate: bash tests/db/repair-isolated-supabase-ports.sh for full port audit before any start."

@@ -421,3 +421,25 @@ docker ps --format '{{.Names}}'
 \`\`\`
 
 If startup succeeds, **first run the read-only** \`tests/db/inspect-running-isolated-supabase.sh\` to check platform role/schema presence and whether Rider Local Guide public tables already exist. Do not restore the archived historical snapshot until that state has been reviewed. Full 8/8 SQL migration replay and independent security/CI approval remain NOT VERIFIED.
+
+
+## December 19 — isolated Supabase database-only CLI bootstrap PASSED
+
+User Mac at PR SHA \`59f290f\` ran guarded \`tests/db/start-isolated-supabase-cli.sh\`, which passed seven wildcard IPv4 host-port checks, refused residual QA-named Docker resources, and confirmed the original five \`auth-stack\` containers intact. Supabase CLI v2.122.0 initialized the **dedicated** \`rlg-pr10-isolated-qa-20261219\` PostgreSQL database, initialized schema, seeded \`roles.sql\`, and reported \`Started supabase local development setup.\` The wrapper's exit code was **0**. Docker listed \`supabase_db_rlg-pr10-isolated-qa-20261219\` plus the original five \`auth-stack\` containers; no Studio, Analytics, Realtime, Auth or REST QA services were started. The warning \`no files matched pattern: supabase/seed.sql\` was nonfatal.
+
+**Security:** CLI output explicitly warned that local services bind \`0.0.0.0\`, may be network accessible, and use shared/default development credentials. No sensitive key is quoted here. Because the QA database has dev credentials, do not port-forward or expose it, and keep testing on a trusted/private local network with OS firewall protections. The database-only bootstrap is **not proof of localhost-only binding**, nor a production-ready setup.
+
+**Acceptance:** isolated database-only bootstrap PASS. The archived \`20260819145556_remote_schema.sql\` and eight tracked Rider Local Guide migrations have **not yet been applied**, and the pre-existing QA schema should be inspected before any SQL restore.
+
+Next action (safe read-only check):
+
+\`\`\`bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash tests/db/inspect-running-isolated-supabase.sh
+echo "QA database inspection exit: $?"
+\`\`\`
+
+The inspector prints only Docker container status/host-port mapping, role and schema presence, and existing RLG public table existence; it does not apply migrations. After inspection, review whether the archived snapshot is compatible with the initialized Supabase platform schemas and examine historical \`anon\` grants before replay. Original \`auth-stack\` remains untouched; PR stays draft, historical 8/8 RLS/CI production approval NOT VERIFIED.

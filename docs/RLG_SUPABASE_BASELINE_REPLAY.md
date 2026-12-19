@@ -246,3 +246,23 @@ docker ps --format '{{.Names}}'
 ```
 
 If the read-only query fails or tables already exist, **do not** replay the archived snapshot yet. The existing QA database needs state and provenance review first. The local minimal-fixture HTTP journey remains PASS; the complete baseline + eight migrations still NOT VERIFIED.
+
+
+## December 19 — QA containers no longer present in docker ps
+
+User Mac at \`47761c0\` executed read-only \`tests/db/inspect-running-isolated-supabase.sh\` and received \`[QA INSPECT] Isolated QA database is not running\`, exit **1**. A subsequent \`docker ps --format '{{.Names}}'\` showed only the five established \`auth-stack\` containers. This contrasts with the immediately preceding output in which QA \`db\`, \`studio\` and \`storage\` containers were running. Their creation/shutdown mechanism has **not** been established; do not assume their absence proves the QA DB was safely cleaned or that migrations were absent.
+
+Added \`tests/db/inspect-isolated-qa-lifecycle.sh\` (\`76ef6d4\`), a **read-only forensic inspector** for the exact dedicated project. It inventories running and stopped QA containers via \`docker ps -a\`, reports bounded state/exit/health/start/finish metadata without printing environment secrets, confirms the separate \`auth-stack\` remains running, and lists local Supabase workdir directories. It does **not** start/stop/reset anything or execute schema SQL. The script itself has not been run on the user's Mac.
+
+After fetching the latest PR branch, run:
+
+\`\`\`bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash tests/db/inspect-isolated-qa-lifecycle.sh
+echo "QA lifecycle inspection exit: $?"
+\`\`\`
+
+Do not call \`supabase start\`, \`supabase stop\`, \`db reset\`, or repeat migration replay until the separate QA environment's lifecycle and data state are confirmed. Full archive + 8/8 migration replay remains **NOT VERIFIED**; prior local QR HTTP integration remains **PASS**.

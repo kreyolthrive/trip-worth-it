@@ -34,7 +34,7 @@ p=Path(sys.argv[1]); project=sys.argv[2]
 text=p.read_text()
 text,n=re.subn(r'(?m)^project_id\s*=.*$',f'project_id = "{project}"',text,count=1)
 if n != 1: raise SystemExit("Could not find exactly one project_id")
-ports={'api':55421,'db':55422,'db.pooler':55429,'studio':55423,'inbucket':55424,'analytics':55427}
+ports={'api':55421,'db':55422,'db.pooler':55429,'studio':55423,'local_smtp':55424,'analytics':55427}
 section=None
 used=set()
 lines=[]
@@ -45,7 +45,7 @@ for line in text.splitlines(keepends=True):
         line=re.sub(r'^port\s*=\s*\d+',f'port = {ports[section]}',line,count=1)
         used.add(section)
     lines.append(line)
-if not {'api','db','studio','inbucket','db.pooler','analytics'}.issubset(used):
+if not {'api','db','studio','local_smtp','db.pooler','analytics'}.issubset(used):
     raise SystemExit(f"Expected API/DB/Studio sections: found {sorted(used)}")
 p.write_text(''.join(lines))
 print("[ISOLATION] Prepared dedicated project ID and ports:",ports)

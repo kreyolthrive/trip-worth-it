@@ -142,3 +142,27 @@ docker ps -a --filter "name=rlg-e2e-"
 ```
 
 Required new evidence: persisted QA raw scan with deduplication, then signed business click, rebinding after reassignment and revocation with zero extra credit. If a new SQL privilege error occurs, do not expand grants indiscriminately; inspect trigger ownership and least privilege in this disposable fixture. Do not declare full Supabase historical migration replay, hosted RLS/Auth, HTTPS/mobile or any live pilot passed.
+
+
+## December 19 — active QR assignment REST lookup returned zero despite issued row
+
+Mac test at `925e7c9` successfully replayed the minimal fixture and both QR migrations, verified the two synthetic drivers and service-role locking privilege, started PostgREST and Next.js, denied anonymous REST placement reads, rejected invalid token and unknown business, issued the QA placement and independently read its placement, assignment and driver via REST. However, `/p/[token]` returned HTTP **404**; local-only logs read `expected one active assignment, got 0`, and the end-to-end test exited **1**. The scan insert was not reached in this run. Cleanup succeeded.
+
+The QR resolver issued a PostgREST assignment query combining `status=eq.active`, `valid_from=lte.<URL-encoded timestamp>`, and `or=(valid_until.is.null,valid_until.gt.<URL-encoded timestamp>)`. Since the separate HTTP test had just independently retrieved the active assignment, the discrepancy is in **the filtered REST lookup**, rather than proof that no approved assignment exists. The exact predicate component was not individually isolated.
+
+Patch `a5e0a87` removes timestamp filters from the REST request, **retaining placement ID and active-status filters** plus `limit=2`. The existing server-side `isPlacementUsable()` still rejects any assignment whose `valid_from` is later than now or whose `valid_until` is at/before now. The existing database unique index enforces at most one currently active assignment per placement. The server fails closed for missing/multiple, inactive, revoked, expired or future assignments. This change reduces PostgREST filtering differences while preserving assignment time validation; this diagnosis is plausible but **not yet verified by a new run**.
+
+The prior scan-event SQLSTATE `42501` was addressed separately by a disposable fixture grant and preflight; a full positive scan/click and revocation run must still pass before acceptance. Rebuild required because `lib/rlgPlacementServer.ts` changed.
+
+```bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+npm run build
+bash tests/http/run-local-postgrest-e2e.sh
+echo "Positive HTTP exit: $?"
+docker ps -a --filter "name=rlg-e2e-"
+```
+
+Only local QA branch source changed; no hosted database or production access was performed. PR #10 remains draft / NO-GO.

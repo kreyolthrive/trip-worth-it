@@ -349,3 +349,25 @@ docker ps --format '{{.Names}}'
 \`\`\`
 
 **Redact any generated service-role keys or database passwords printed by Supabase startup.** Archived schema and eight migrations are still NOT VERIFIED. The startup script is already updated for wildcard checks, but this retry has **not** been run on the user's Mac.
+
+
+## December 19 — repeated Analytics wildcard port conflict; exclude nonessential Logflare and Vector
+
+User Mac ran guarded QA startup again at \`bfe2dc1\`; preflight verified all seven wildcard IPv4 ports, no residual QA Docker resources and intact five \`auth-stack\` containers. The CLI initialized the QA database and globals via \`roles.sql\`, then **again** failed to start the Analytics container because Docker could not bind \`0.0.0.0:55427\` (\`address already in use\`). CLI stopped its newly started QA services; exit **1**; subsequent \`docker ps\` reported only the original five \`auth-stack\` containers. Because this same failure repeated after a wildcard bind preflight, do **not** retry an identical full-service startup. The actual bind owner during the CLI service-start sequence is unknown.
+
+For the **limited database archive/migration verification goal**, CLI v2.122.0 \`supabase start --help\` lists \`--exclude\` with \`logflare\` and \`vector\` as valid service names. Added a guarded startup variant at \`tests/db/start-isolated-supabase-cli.sh\` (\`5db26b8\`) that calls \`supabase start --workdir "$DIR" --output-format text --exclude logflare,vector\` only after its existing project/port/context/resource guards. This deliberately omits the Analytics/Logflare and log-forwarding services that are **not required** for examining base schema, SQL migrations, roles and RLS. It is **not a complete all-services Supabase stack smoke test**. No script edits to the archived baseline, hosted DB or \`auth-stack\` were made. The change is **not yet executed** on the user's Mac.
+
+A single controlled attempt with this materially different service set is appropriate, after inspecting for residual QA containers/named volumes/networks:
+
+\`\`\`bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash -n tests/db/start-isolated-supabase-cli.sh
+bash tests/db/start-isolated-supabase-cli.sh
+echo "Isolated QA startup exit: $?"
+docker ps --format '{{.Names}}'
+\`\`\`
+
+**Do not paste credentials from CLI startup.** If the newly scoped stack still fails, do not retry indefinitely or weaken security; inspect the next concrete failure. Full archived schema plus eight migration replay, RLS/Auth and GitHub CI remain unverified.

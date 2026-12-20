@@ -78,7 +78,7 @@ if [[ "$MODE" == "--check" ]]; then
  exit 0
 fi
 [[ "$SAFETY" == LOOPBACK ]] || { echo "[HISTORY] REPLAY DENIED: isolate QA port to loopback first" >&2; exit 3; }
-[[ "$RLG_QA_REPLAY_CONFIRM" == ONLY_rlg-pr10-isolated-qa-20261219 ]] || {
+[[ "${RLG_QA_REPLAY_CONFIRM:-}" == ONLY_rlg-pr10-isolated-qa-20261219 ]] || {
  echo "[HISTORY] Set explicit RLG_QA_REPLAY_CONFIRM before applying" >&2; exit 3
 }
 # This path intentionally is not enabled while DB is wildcard-bound.

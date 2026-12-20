@@ -479,3 +479,24 @@ echo "Historical replay preflight exit: $?"
 \`\`\`
 
 The script itself has **not yet been executed on the user's Mac**. Historical archived baseline + 8/8 SQL, RLS privilege checks, CI and independent security release approval remain OPEN. Keep PR #10 draft/unmerged; do not touch production, existing auth-stack, payouts or passenger pilot.
+
+
+## December 20 — guarded replay preflight found optional CLI migration-history table absent
+
+User Mac at SHA \`23838ed\` ran \`bash -n tests/db/run-guarded-qa-history-replay.sh\` successfully. The read-only \`--check\` verified the exact QA database and original auth-stack, detected QA database host binding as **PUBLIC_BIND**, and confirmed \`database:postgres\` with \`user_tables:0\`. It then exited **2** because the script queried \`supabase_migrations.schema_migrations\` directly and the database-only CLI bootstrapped instance did **not** contain that relation. **No archived snapshot or RLG migration SQL was executed**.
+
+Fixed at \`e2cf310\`: the preflight now checks whether \`supabase_migrations.schema_migrations\` exists by \`to_regclass\`. If absent, it reports an uninitialized CLI migration-history table and proceeds with other read-only checks; if present, it verifies **zero rows** before permitting replay; any errors or nonempty history remain blockers. It does **not** create the metadata table or change application history. The PUBLIC_BIND denial for \`--apply\` is unchanged.
+
+Run **read-only only** after updating to current draft branch head:
+
+\`\`\`bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash -n tests/db/run-guarded-qa-history-replay.sh
+bash tests/db/run-guarded-qa-history-replay.sh --check
+echo "Historical replay preflight exit: $?"
+\`\`\`
+
+**Do not invoke \`--apply\`** while the QA database remains published at \`0.0.0.0:55422\` / \`[::]:55422\` with development credentials. That network safety gate must be addressed separately before archival data or historical public grants are replayed.

@@ -454,3 +454,28 @@ User Mac at PR SHA \`1d34862\` ran \`tests/db/inspect-running-isolated-supabase.
 **Gate outcomes:** local minimal-fixture QR HTTP E2E PASS, isolated database-only bootstrap and read-only role/schema/table inspection PASS. **Full archived schema plus eight historical migrations NOT YET REPLAYED.** A compatible baseline is plausible but must be separately reviewed, especially its public grants and platform-schema DDL. No QA baseline restore, existing \`auth-stack\` changes, cloud Supabase changes or production deployment has occurred.
 
 Next preparation should add a strict exact-QA-container replay gate and verify that only the intended, trusted local environment can reach the QA DB. Report the first archived snapshot error separately from migration errors; don't issue \`db reset\`, \`db push\` or replay onto the existing \`auth-stack\`.
+
+
+## December 20 — guarded historic replay prepared, READ-ONLY mode is the only currently safe action
+
+User authorized preparing a replay of the archived \`20260819145556_remote_schema.sql\` followed by the eight tracked SQL migrations, **targeting only** \`supabase_db_rlg-pr10-isolated-qa-20261219\`.
+
+Added \`tests/db/run-guarded-qa-history-replay.sh\` (initial \`7d3507a\`, guard refined \`80c5760\`). It uses an exact QA project ID/config, explicit running QA container, local Unix Docker context, intact original \`auth-stack\`, checks the expected port and its host binding, confirms the four Supabase roles and schemas, rejects a nonempty public schema or already-recorded migration history, and inventories exactly eight chronological SQL files. **Default \`--check\` does not execute any archive or migration SQL.**
+
+The \`--apply\` path is separately gated behind (1) confirmed loopback-only QA DB host binding, and (2) explicit \`RLG_QA_REPLAY_CONFIRM=ONLY_rlg-pr10-isolated-qa-20261219\`. It stops at the first SQL failure, and **a partially applied QA database must never be blindly rerun**. Applying the old snapshot reproduces historical broad anonymous grants; this is only acceptable on an appropriately isolated disposable QA database for forensic comparison and does not imply the grants are approved or safe to carry forward.
+
+At last observed Docker inspection, the QA DB was exposed on \`0.0.0.0:55422\` and \`[::]:55422\`, so the replay runner's \`--apply\` branch is **intentionally BLOCKED**. Do not set the confirmation variable or run \`--apply\` until the QA bind has been secured and separately checked. The guard checks actual Docker port bindings, rather than assuming Supabase CLI's local service address is loopback-only.
+
+From the dedicated clean QA worktree after fetching latest PR head, run **only the preflight**:
+
+\`\`\`bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin feat/rlg-qr-journey-continuation-20261215
+git switch --detach FETCH_HEAD
+bash -n tests/db/run-guarded-qa-history-replay.sh
+bash tests/db/run-guarded-qa-history-replay.sh --check
+echo "Historical replay preflight exit: $?"
+\`\`\`
+
+The script itself has **not yet been executed on the user's Mac**. Historical archived baseline + 8/8 SQL, RLS privilege checks, CI and independent security release approval remain OPEN. Keep PR #10 draft/unmerged; do not touch production, existing auth-stack, payouts or passenger pilot.

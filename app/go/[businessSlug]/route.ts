@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { miamiPublicCatalog } from "@/lib/miamiCatalog";
 import { issueOutboundProof } from "@/lib/rlgProof";
+import { PLACEMENT_COOKIE, revalidatePlacementProof, recordPlacementEvent } from "@/lib/rlgPlacementServer";
+import { placementEventKey } from "@/lib/rlgPlacement";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,14 +32,36 @@ export async function GET(
     return NextResponse.json({ error: "Destination unavailable." }, { status: 503 });
   }
 
+  // Verified vehicle attribution never comes from the browser's `driver` parameter.
+  // The signed, expiring HttpOnly proof must match the *current* assignment.
+  if (process.env.RLG_ENVIRONMENT === "preview" && process.env.VERCEL_ENV !== "production") {
+    try {
+      const cookieProof = request.cookies.get(PLACEMENT_COOKIE)?.value;
+      const verified = cookieProof ? await revalidatePlacementProof(cookieProof) : null;
+      if (verified) {
+        try {
+          await recordPlacementEvent(verified, "business_action_click", listing.slug, placementEventKey(cookieProof!, "business_action_click", listing.slug));
+        } catch {
+          console.error("[rlg:placement] authoritative click not persisted");
+        }
+      }
+    } catch {
+      // A database error never upgrades legacy self-reported attribution.
+      console.error("[rlg:placement] attribution validation unavailable");
+    }
+  }
+
   const driver = request.nextUrl.searchParams.get("driver") ?? "";
-  const driverSlug = /^[a-z0-9][a-z0-9-]{0,79}$/i.test(driver) ? driver : "";
+  const previewPlacementPilot = process.env.RLG_ENVIRONMENT === "preview" && process.env.VERCEL_ENV !== "production";
+  // Retain legacy public click telemetry, but suppress client-claimed driver identity
+  // and legacy referral proofs in the placement preview. These are not rewards evidence.
+  const driverSlug = !previewPlacementPilot && /^[a-z0-9][a-z0-9-]{0,79}$/i.test(driver) ? driver : "";
   const supabaseUrl = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const proofKey = process.env.RLG_PROOF_SIGNING_KEY;
-  const proof = proofKey && proofKey.length >= 32 ? issueOutboundProof(listing.slug, driverSlug, destination.origin, proofKey) : null;
+  const proof = !previewPlacementPilot && proofKey && proofKey.length >= 32 ? issueOutboundProof(listing.slug, driverSlug, destination.origin, proofKey) : null;
 
-  if (supabaseUrl && key) {
+  if (!previewPlacementPilot && supabaseUrl && key) {
     try {
       const response = await fetch(supabaseUrl.replace(/\/$/, "") + "/rest/v1/pilot_events", {
         method: "POST",

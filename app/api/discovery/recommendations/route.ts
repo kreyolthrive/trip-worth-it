@@ -207,7 +207,7 @@ export async function POST(request: Request) {
       maxDistanceMeters: 8000,
     });
 
-    await logBusinessImpressions({
+    if (process.env.RLG_ENVIRONMENT !== "preview" || process.env.VERCEL_ENV === "production") await logBusinessImpressions({
       recommendations,
       driverSlug: body.driverSlug,
       pagePath: body.pagePath,
@@ -220,8 +220,8 @@ export async function POST(request: Request) {
         dataSource: "supabase",
         totalCandidates: rows.length,
         returned: recommendations.length,
-        impressionsLogged: recommendations.length,
-        driverSlug: body.driverSlug ?? null,
+        impressionsLogged: process.env.RLG_ENVIRONMENT === "preview" ? 0 : recommendations.length,
+        driverSlug: process.env.RLG_ENVIRONMENT === "preview" ? null : body.driverSlug ?? null,
         fairnessRule:
           "When enough qualified businesses are available, at least 60% of recommendations should come from free or affordable tiers.",
       },

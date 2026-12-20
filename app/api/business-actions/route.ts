@@ -161,16 +161,25 @@ export async function POST(request: Request) {
     );
     const metadata = cleanMetadata(body.metadata);
 
+    // The legacy RPC can create referrals and monetization events. Do not call it
+    // in the free placement preview; a client click is not a paid conversion.
+    if (process.env.RLG_ENVIRONMENT === "preview" && process.env.VERCEL_ENV !== "production") {
+      return NextResponse.json({ ok: true, recorded: false, attributionToken: null, reason: "legacy_financial_referral_disabled" }, { status: 202 });
+    }
+
     const { supabaseUrl, serviceRoleKey } =
       getSupabaseConfig();
 
+    // During the placement preview, client-supplied driver slugs cannot establish
+    // financial/referral attribution. Verified placement evidence has its own ledger.
+    const placementPreview = process.env.RLG_ENVIRONMENT === "preview" && process.env.VERCEL_ENV !== "production";
     const [business, driver] = await Promise.all([
       fetchBusinessBySlug(
         supabaseUrl,
         serviceRoleKey,
         businessSlug
       ),
-      fetchDriverBySlug(
+      placementPreview ? Promise.resolve(null) : fetchDriverBySlug(
         supabaseUrl,
         serviceRoleKey,
         driverSlug
@@ -188,7 +197,7 @@ export async function POST(request: Request) {
       p_driver_id: driver?.id ?? null,
 
       p_driver_slug:
-        driver?.driver_slug ?? driverSlug ?? null,
+        placementPreview ? null : driver?.driver_slug ?? driverSlug ?? null,
 
       p_business_slug:
         business?.slug ?? businessSlug ?? null,
@@ -202,7 +211,7 @@ export async function POST(request: Request) {
       p_action_type: actionType,
       p_page_path: pagePath,
       p_visitor_session_id: visitorSessionId,
-      p_metadata: metadata,
+      p_metadata: placementPreview ? { source: "unverified_business_action", driver_source_verified: false, attribution_mode: "placement_preview", is_qa: true } : metadata,
     };
 
     const rpcResponse = await fetch(

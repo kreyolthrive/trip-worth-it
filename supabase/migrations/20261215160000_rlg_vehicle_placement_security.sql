@@ -36,7 +36,7 @@ create table if not exists public.rlg_vehicle_assignments (
 create index if not exists rlg_vehicle_assignments_driver_idx on public.rlg_vehicle_assignments(driver_id);
 create index if not exists rlg_vehicle_assignments_placement_validity_idx on public.rlg_vehicle_assignments(placement_id, valid_from desc, valid_until);
 
--- One currently active assignment per placement. Historical ended rows remain immutable evidence.
+-- One currently active assignment per placement. Historical ended rows are immutable evidence.
 create unique index if not exists rlg_vehicle_assignments_one_active_idx
   on public.rlg_vehicle_assignments(placement_id) where status = 'active';
 
@@ -85,6 +85,77 @@ before insert or update of placement_id, valid_from, valid_until, status
 on public.rlg_vehicle_assignments
 for each row execute function public.rlg_validate_vehicle_assignment_window();
 
+-- Assignment identifiers/approval evidence can never be rewritten. A current
+-- assignment may be closed exactly once; a closed assignment cannot be reopened.
+create or replace function public.rlg_guard_vehicle_assignment_history()
+returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin
+  if tg_op <> 'UPDATE' then return new; end if;
+  if old.status <> 'active' then
+    raise exception 'Historical vehicle assignment is immutable';
+  end if;
+  if (to_jsonb(new) - array['status','valid_until','ended_at'])
+     <> (to_jsonb(old) - array['status','valid_until','ended_at']) then
+    raise exception 'Vehicle assignment identity and approval are immutable';
+  end if;
+  if new.status not in ('ended','suspended','revoked') or new.ended_at is null
+     or new.ended_at < old.valid_from
+     or new.valid_until is null or new.valid_until <> new.ended_at then
+    raise exception 'Assignment must close at a valid end time';
+  end if;
+  return new;
+end $$;
+drop trigger if exists rlg_vehicle_assignment_history_guard on public.rlg_vehicle_assignments;
+create trigger rlg_vehicle_assignment_history_guard
+before update on public.rlg_vehicle_assignments
+for each row execute function public.rlg_guard_vehicle_assignment_history();
+
+-- A child event cannot assert another driver's identity or an unapproved
+-- assignment, even if submitted using a service-role key. This is defensive
+-- validation, not proof that the QR was physically displayed in a vehicle.
+create or replace function public.rlg_validate_placement_event()
+returns trigger language plpgsql set search_path = public, pg_temp as $$
+declare a public.rlg_vehicle_assignments%rowtype;
+declare p public.rlg_vehicle_placements%rowtype;
+begin
+  if new.is_qa is distinct from true or new.test_run_id is null then
+    raise exception 'Only isolated QA placement events are permitted';
+  end if;
+  select * into a from public.rlg_vehicle_assignments
+    where id=new.assignment_id for share;
+  select * into p from public.rlg_vehicle_placements
+    where id=new.placement_id for share;
+  if a.id is null or p.id is null or a.placement_id <> p.id
+    or a.driver_id <> new.driver_id or p.campaign_code <> new.campaign_code
+    or a.status <> 'active' or p.status <> 'active'
+    or a.valid_from > statement_timestamp()
+    or (a.valid_until is not null and a.valid_until <= statement_timestamp())
+    or not exists(select 1 from public.drivers d
+                  where d.id=a.driver_id and d.status='active') then
+    raise exception 'Invalid current placement event authority';
+  end if;
+  if new.event_type='business_action_click' and
+     (new.business_slug is null or not exists(
+       select 1 from public.rlg_businesses b where b.slug=new.business_slug and b.is_active=true)) then
+    raise exception 'Business action needs a current published business';
+  end if;
+  return new;
+end $$;
+drop trigger if exists rlg_placement_event_authority_guard on public.rlg_placement_events;
+create trigger rlg_placement_event_authority_guard before insert
+on public.rlg_placement_events for each row execute function public.rlg_validate_placement_event();
+
+-- Preserve append-only attribution evidence. No edits or deletions of events.
+create or replace function public.rlg_guard_placement_event_mutation()
+returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin
+  raise exception 'Placement evidence is append-only';
+end $$;
+drop trigger if exists rlg_placement_event_mutation_guard on public.rlg_placement_events;
+create trigger rlg_placement_event_mutation_guard
+before update or delete on public.rlg_placement_events
+for each row execute function public.rlg_guard_placement_event_mutation();
+
 -- Verification evidence is separate from the legacy is_verified boolean.
 create table if not exists public.rlg_business_verification_evidence (
   id uuid primary key default gen_random_uuid(),
@@ -101,8 +172,10 @@ create index if not exists rlg_business_verification_business_status_idx
   on public.rlg_business_verification_evidence(business_id, status, reviewed_at desc);
 
 create or replace view public.rlg_public_verified_businesses
-with (security_barrier = true) as
-select b.*
+with (security_invoker = true, security_barrier = true) as
+select b.id, b.slug, b.business_name, b.category, b.description,
+       b.neighborhood, b.city, b.state, b.website, b.image_url, b.logo_url,
+       b.rating, b.price_tier, b.participation_tier
 from public.rlg_businesses b
 where b.is_active = true
   and exists (
@@ -124,10 +197,19 @@ grant select, insert, update on public.rlg_vehicle_placements,
   public.rlg_business_verification_evidence to service_role;
 
 revoke all on public.rlg_public_verified_businesses from public, anon, authenticated;
-grant select on public.rlg_public_verified_businesses to anon, authenticated, service_role;
+-- The invoker view must not bypass the source table's RLS. Keep it
+-- service-only until an independently reviewed public RLS policy exists.
+grant select on public.rlg_public_verified_businesses to service_role;
 
 revoke all on function public.rlg_validate_vehicle_assignment_window() from public, anon, authenticated;
 grant execute on function public.rlg_validate_vehicle_assignment_window() to service_role;
+
+revoke all on function public.rlg_guard_vehicle_assignment_history() from public, anon, authenticated;
+revoke all on function public.rlg_validate_placement_event() from public, anon, authenticated;
+revoke all on function public.rlg_guard_placement_event_mutation() from public, anon, authenticated;
+grant execute on function public.rlg_guard_vehicle_assignment_history() to service_role;
+grant execute on function public.rlg_validate_placement_event() to service_role;
+grant execute on function public.rlg_guard_placement_event_mutation() to service_role;
 
 -- Harden the eight previously identified trigger functions without replacing their bodies.
 alter function public.rlg_guard_driver_reward_update() set search_path = public, pg_temp;

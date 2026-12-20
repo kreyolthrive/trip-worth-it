@@ -56,8 +56,9 @@ select 'user_tables:' || count(*) from pg_class c join pg_namespace n on n.oid=c
 where n.nspname='public' and c.relkind in ('r','p')
 and c.relname <> 'spatial_ref_sys'
 and not exists (select 1 from pg_depend d where d.objid=c.oid and d.deptype='e');
-select 'migration_rows:' || count(*) from supabase_migrations.schema_migrations
-where version >= '20260820180222';
+select 'migration_history_table:' ||
+  case when to_regclass('supabase_migrations.schema_migrations') is null
+    then 'absent' else 'present' end;
 select 'platform_roles:' ||
    ((to_regrole('anon') is not null) and (to_regrole('authenticated') is not null)
    and (to_regrole('service_role') is not null) and (to_regrole('supabase_admin') is not null))::text;
@@ -66,7 +67,23 @@ select 'platform_schemas:' ||
    and (to_regnamespace('extensions') is not null) and (to_regnamespace('vault') is not null))::text;
 " 2>&1)" || { echo "[HISTORY] Could not verify QA DB emptiness" >&2; printf '%s\n' "$PREFLIGHT" | tail -n 8 >&2; exit 2; }
 printf '%s\n' "$PREFLIGHT"
-for required in 'database:postgres' 'user_tables:0' 'migration_rows:0' 'platform_roles:true' 'platform_schemas:true'; do
+# A freshly bootstrapped database-only CLI instance can lack the optional
+# supabase_migrations metadata table. Its absence means no CLI-tracked history
+# exists; if present, require that all history is empty before any write.
+if grep -Fxq 'migration_history_table:present' <<< "$PREFLIGHT"; then
+ MIGRATION_COUNT="$(docker exec "$DB" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -Atqc "select count(*) from supabase_migrations.schema_migrations" 2>&1)" || {
+  echo "[HISTORY] Cannot inspect existing migration history; refuse replay" >&2
+  exit 2
+ }
+ echo "[HISTORY] Existing CLI migration history rows: $MIGRATION_COUNT"
+ [[ "$MIGRATION_COUNT" == 0 ]] || { echo "[HISTORY] Nonempty migration history, refuse replay" >&2; exit 2; }
+elif grep -Fxq 'migration_history_table:absent' <<< "$PREFLIGHT"; then
+ echo "[HISTORY] Supabase CLI migration metadata table absent; no recorded migrations"
+else
+ echo "[HISTORY] Unexpected migration history state; refuse replay" >&2
+ exit 2
+fi
+for required in 'database:postgres' 'user_tables:0' 'platform_roles:true' 'platform_schemas:true'; do
  grep -Fxq "$required" <<< "$PREFLIGHT" || { echo "[HISTORY] FAIL: expected $required; no SQL applied" >&2; exit 2; }
 done
 echo "[HISTORY] PASS preflight: original archive, eight migration files, empty isolated public schema"

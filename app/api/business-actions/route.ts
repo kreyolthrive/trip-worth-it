@@ -193,6 +193,11 @@ export async function POST(request: Request) {
      * Client slugs/names remain useful as analytics snapshots when an
      * entity is not found, but they never become trusted financial IDs.
      */
+    // Never turn an unresolved/unapproved listing into a financial referral.
+    if (businessSlug && !business) {
+      return NextResponse.json({ ok: false, error: "Business is not an approved listing" }, { status: 404 });
+    }
+
     const rpcPayload = {
       p_business_id: business?.id ?? null,
       p_driver_id: driver?.id ?? null,

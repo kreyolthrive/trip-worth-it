@@ -30,7 +30,7 @@ describe("approved-business resolution for actions", () => {
     const calls = vi.mocked(fetch).mock.calls;
     const businessRequest = new URL(String(calls[0][0]));
     expect(businessRequest.searchParams.get("is_active")).toBe("eq.true");
-    expect(businessRequest.searchParams.get("select")).toContain("rlg_business_verification_evidence!inner(id)");
+    expect(businessRequest.searchParams.get("select")).toContain("rlg_business_verification_evidence!inner()");
     expect(businessRequest.searchParams.get("rlg_business_verification_evidence.status")).toBe("eq.approved");
     const rpc = calls.find(([url]) => String(url).includes("/rpc/rlg_record_business_action_with_referral"));
     expect(rpc).toBeTruthy();

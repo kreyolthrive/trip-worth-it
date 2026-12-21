@@ -26,15 +26,12 @@ describe("approved-business resolution for actions", () => {
       method:"POST",headers:{"content-type":"application/json"},
       body:JSON.stringify({businessSlug:"unapproved-merchant",actionType:"business_click"}),
     }));
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(404);
     const calls = vi.mocked(fetch).mock.calls;
     const businessRequest = new URL(String(calls[0][0]));
     expect(businessRequest.searchParams.get("is_active")).toBe("eq.true");
     expect(businessRequest.searchParams.get("select")).toContain("rlg_business_verification_evidence!inner()");
     expect(businessRequest.searchParams.get("rlg_business_verification_evidence.status")).toBe("eq.approved");
-    const rpc = calls.find(([url]) => String(url).includes("/rpc/rlg_record_business_action_with_referral"));
-    expect(rpc).toBeTruthy();
-    const payload = JSON.parse(String((rpc![1] as RequestInit).body));
-    expect(payload.p_business_id).toBeNull();
+    expect(calls.some(([url]) => String(url).includes("/rpc/rlg_record_business_action_with_referral"))).toBe(false);
   });
 });

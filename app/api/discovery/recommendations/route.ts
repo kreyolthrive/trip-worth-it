@@ -73,7 +73,7 @@ function mapBusiness(row: SupabaseBusinessRow): BusinessRecommendationInput {
     localnessScore: row.localness_score,
     qualityScore: row.quality_score,
     participationTier: row.participation_tier,
-    isVerified: row.is_verified,
+    isVerified: true, // The approved evidence join, not the legacy flag, establishes publication eligibility.
     isActive: row.is_active,
   };
 }
@@ -82,7 +82,7 @@ async function fetchBusinessesFromSupabase() {
   assertSupabaseConfig();
 
   const response = await fetch(
-    `${supabaseUrl}/rest/v1/rlg_businesses?select=id,slug,business_name,category,description,address,phone,website,latitude,longitude,rating,localness_score,quality_score,participation_tier,is_verified,is_active&is_active=eq.true&is_verified=eq.true`,
+    `${supabaseUrl}/rest/v1/rlg_businesses?select=id,slug,business_name,category,description,address,phone,website,latitude,longitude,rating,localness_score,quality_score,participation_tier,is_verified,is_active,rlg_business_verification_evidence!inner(id)&is_active=eq.true&rlg_business_verification_evidence.status=eq.approved`,
     {
       headers: getSupabaseHeaders(),
       cache: "no-store",

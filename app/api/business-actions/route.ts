@@ -85,9 +85,10 @@ async function fetchBusinessBySlug(
 
   const response = await fetch(
     `${supabaseUrl}/rest/v1/rlg_businesses` +
-      `?select=id,slug,business_name,category` +
+      `?select=id,slug,business_name,category,rlg_business_verification_evidence!inner(id)` +
       `&slug=eq.${encodeURIComponent(businessSlug)}` +
       `&is_active=eq.true` +
+      `&rlg_business_verification_evidence.status=eq.approved` +
       `&limit=1`,
     {
       headers: {

@@ -296,6 +296,12 @@ export async function POST(request: Request) {
       ),
     ]);
 
+    // A submitted inquiry must resolve to a currently approved directory business.
+    // Fail closed rather than persisting a lead under a client-provided identity.
+    if (!business) {
+      return jsonError("This business is not currently an approved listing.", 404);
+    }
+
     /*
      * Never trust browser-supplied financial identity.
      *

@@ -70,6 +70,51 @@ try{
  const unknown=await browser("/go/__not-a-real-listing__");
  status(unknown,404,"unknown business rejected");
 
+ // An application is only a private lead. It cannot become an approved listing.
+ const submitted=await fetch(app+"/api/business-intake",{
+  method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({
+   businessName:"Synthetic South Florida QA Operator",
+   ownerName:"Local QA Reviewer",email:"synthetic-only@example.test",
+   category:"Care & Recovery",description:"Disposable QA application only.",
+   website:"https://example.test/qa",addressOrServiceArea:"Miami-Dade",
+   preferredCta:"Visit Website",consent:true
+  }),redirect:"manual"
+ });
+ status(submitted,202,"synthetic public merchant application accepted");
+ const acknowledgement=await submitted.json();
+ assert.deepEqual(acknowledgement,{ok:true,status:"received_for_review"},
+   "intake must not return applicant contact details or promise approval");
+ const intakeRows=await rest("/business_intake_leads?select=id,business_name,status,consent_to_feature&business_name=eq.Synthetic%20South%20Florida%20QA%20Operator");
+ assert.equal(intakeRows.length,1,"exactly one synthetic application stored");
+ assert.equal(intakeRows[0].status,"new","intake status remains pending");
+ assert.equal(intakeRows[0].consent_to_feature,true,"synthetic consent persisted");
+ const pendingPublications=await rest("/rlg_public_verified_businesses?select=id&slug=eq."+business);
+ assert.equal(pendingPublications.length,0,"application does not authorize publication");
+ const pendingPage=await browser("/miami?view=all");
+ status(pendingPage,200,"pending-approval passenger directory");
+ const pendingHtml=await pendingPage.text();
+ assert(!pendingHtml.includes("Currently approved pilot merchant"),
+   "submission alone must not show approved merchant label");
+ assert(pendingHtml.includes("Independent public listing"),
+   "independent passenger discovery remains available");
+ console.log("[QA HTTP] PASS intake persisted as new, no automatic merchant approval");
+
+ // A separate privileged QA reviewer explicitly supplies approval evidence.
+ // This is not a public review API; only disposable service-role PostgREST can
+ // write evidence. The current approved-only view is authoritative.
+ await rest("/rlg_business_verification_evidence",{
+  method:"POST",body:JSON.stringify({
+   business_id:"44444444-4444-4444-8444-444444444444",
+   source_type:"other",source_reference:"LOCAL-HTTP-APPLICATION-REVIEW",
+   evidence_summary:"Synthetic QA operator manually approved fixture",
+   reviewed_by:"qa-test",status:"approved"
+  })
+ });
+ const published=await rest("/rlg_public_verified_businesses?select=id,slug&slug=eq."+business);
+ assert.equal(published.length,1,"reviewed synthetic merchant must be published exactly once");
+ console.log("[QA HTTP] PASS separate reviewer evidence unlocks publication");
+
  // Passenger-facing publication: partner claims must follow the authoritative
  // latest-review view, while independent catalog discovery stays available.
  const approvedPage=await browser("/miami?view=all");

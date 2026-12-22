@@ -19,3 +19,11 @@ The report intentionally counts only `is_qa=true` events with a test-run ID, eve
 User Mac ran `npm run build` against `a033ef4`. Vitest discovered 24 files / 97 tests: **96 passed, 1 failed**. The sole failed assertion required a contiguous `"not a measure of real passengers"` substring in `app/internal/qa-placement-evidence/page.tsx`; JSX source inserted a newline between `not` and `a measure`. All 3 aggregation unit tests and the preview-only boundary test passed. Since test execution failed, lint, TypeScript and Next.js build did **not** run on this revision.
 
 Commit `4791685` updates the source-inspection test to normalize whitespace before checking the existing disclosure (without removing or weakening it). **Follow-up 97/97 result is pending.** The previous accepted clean full build is still `d08dade` (92/92 tests), not `a033ef4`.
+
+## Owner Mac complete build at 918ee19 — PASSED
+
+The owner executed `npm run build` from clean detached checkout at `918ee19` on December 22, 2026. **24/24 Vitest files and 97/97 tests passed**. ESLint reported **0 errors / 2 existing mobile `<img>` optimization warnings**. TypeScript and Next.js 16.5.3 build passed; **18/18 static pages** generated. The new dynamic `/internal/qa-placement-evidence` route appears in the route manifest.
+
+**Accepted**: local build + unit/static regression suite. **Not accepted yet**: authenticated/unauthenticated real HTTP access, hosted preview Supabase linkage, real passenger data or release signoff.
+
+A further draft test file `app/internal/qa-placement-access.test.ts` now tests `proxy.ts`'s `/internal` matcher and fail-closed behavior when operator credentials are missing, wrong, or valid. The new tests have **not yet been run on the owner's Mac**. Expected next count: **100 tests in 25 files**. This is a code-level HTTP-proxy boundary test, **not** a deployed HTTPS endpoint test.

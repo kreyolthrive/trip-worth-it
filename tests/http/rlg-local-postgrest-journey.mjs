@@ -95,6 +95,23 @@ try{
    "reviewed listing must match the submitted business name");
  assert.equal(listingRows[0].id,"44444444-4444-4444-8444-444444444444",
    "approval must refer to the expected synthetic QA listing");
+
+ // Only an authorized QA reviewer can link an application to a vetted
+ // directory fixture. A public submission never writes reviewed_business_id.
+ const anonymousIntake=await fetch(api+"/business_intake_leads?select=id");
+ assert([401,403].includes(anonymousIntake.status),
+   "intake owner information must not be accessible anonymously");
+ const linked=await fetch(api+"/business_intake_leads?id=eq."+intakeRows[0].id,{
+  method:"PATCH",
+  headers:{...headers,Prefer:"return=minimal"},
+  body:JSON.stringify({status:"reviewed",reviewed_business_id:listingRows[0].id})
+ });
+ status(linked,204,"private QA reviewer links intake to curated listing");
+ const reviewed=await rest("/business_intake_leads?select=id,status,reviewed_business_id&id=eq."+intakeRows[0].id);
+ assert.equal(reviewed.length,1,"intake review record persisted");
+ assert.equal(reviewed[0].status,"reviewed","intake review state recorded");
+ assert.equal(reviewed[0].reviewed_business_id,listingRows[0].id,
+   "reviewed intake linked to the exact approved listing identity");
  const pendingPublications=await rest("/rlg_public_verified_businesses?select=id&slug=eq."+business);
  assert.equal(pendingPublications.length,0,"application does not authorize publication");
  const pendingPage=await browser("/miami?view=all");
@@ -104,7 +121,7 @@ try{
    "submission alone must not show approved merchant label");
  assert(pendingHtml.includes("Independent public listing"),
    "independent passenger discovery remains available");
- console.log("[QA HTTP] PASS intake persisted as new, no automatic merchant approval");
+ console.log("[QA HTTP] PASS intake stored as new, reviewed and linked without automatic merchant approval");
 
  // A separate privileged QA reviewer explicitly supplies approval evidence.
  // This is not a public review API; only disposable service-role PostgREST can

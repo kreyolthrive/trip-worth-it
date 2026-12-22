@@ -107,3 +107,11 @@ User Mac at `860cbdd` confirmed the target database readiness correction: `[HIST
 Commit `b636904` allows an explicitly selected **locally cached** image via `RLG_HISTORY_IMAGE`, refusing uncached images and Docker pulls. No running database is reused; no network or host port is exposed. Next run: use read-only `docker image ls` to identify an existing Supabase PostgreSQL 17 image, verify its provenance and correct extension support, then set `RLG_HISTORY_IMAGE` to its exact tag. If no compatible image exists locally, do not bypass/drop the extension and do not consume paid or hosted resources.
 
 **NO-GO** pending real full-history replay and independent security sign-off.
+
+## December 22 cached image verification
+
+User Mac `docker image ls` confirmed `public.ecr.aws/supabase/postgres:17.11.0.006` is already cached (image ID prefix `c141fd17ac6a`). `docker inspect supabase_db_rlg-pr10-isolated-qa-20261219` confirms that the healthy isolated Rider Local Guide QA database runs the **exact same image tag**. `postgres:17` is also cached but failed earlier at missing `supabase_vault`.
+
+Use the updated disposable harness with `RLG_HISTORY_IMAGE=public.ecr.aws/supabase/postgres:17.11.0.006`; it does not publish host ports or reuse/alter the existing QA or BizSproutAI stacks. **Do not claim success until the complete snapshot and all eight migrations execute with exit 0.** Supabase-managed image initialization may reveal further prerequisites requiring safe correction.
+
+Only a local image candidate has been verified; no replay results for this image have yet been supplied.

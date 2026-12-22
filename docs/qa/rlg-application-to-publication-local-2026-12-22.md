@@ -29,3 +29,25 @@ The runner refuses inherited hosted credentials, Next.js `.env` files, remote Do
 **Not yet executed by the owner Mac on this revision.** Next: run `npm run build`, then `bash tests/http/run-local-postgrest-e2e.sh` from the isolated clean QA checkout with the local Docker daemon active. New unit-suite count is expected to be **104 tests in 26 test files**. If an assertion or fixture fails, preserve output and do not treat the path as verified.
 
 Passing this fixture does *not* establish full historical migration replay, production RLS/GRANT remediation, SSO, rate limiting, actual owner identity verification, public security approval, or live QR reward eligibility. Production remains **NO-GO** and PR #11 remains draft.
+
+## Owner Mac results at 4b6f25e (December 22) and subsequent fix
+
+Owner Mac `npm run build` completed: **104/104 tests in 26 files**, ESLint 0 errors/2 existing mobile `<img>` warnings; TypeScript, Next.js and 18/18 static pages passed.
+
+The disposable `bash tests/http/run-local-postgrest-e2e.sh` successfully replayed the synthetic fixture and two QR migrations plus latest-review patch; confirmed zero merchant records or approvals before intake, created and persisted a synthetic application (HTTP 202), linked it to a curator-created QA listing (HTTP 204), confirmed **no automatic approval**, and confirmed separate evidence published the approved pilot label. Local placement issuance and independent placement/driver/assignment REST lookups also passed.
+
+The **first QR scan failed HTTP 404 rather than 303**, with server QA trace `assignment timestamp validity failed`. This is a race between database-issued `valid_from` and app clock immediately after issuance; no evidence suggests changing the production guard. The full journey, including clicks and revocation, therefore **has not passed**.
+
+Follow-up draft commit `121c442` adds an explicit bounded wait for the initial assignment's database `valid_from`, using the existing time validity response, before the first scan. Commit `98da654` adds a source-contract regression test. This preserves the time and placement validation behavior. **Neither new commit nor the full E2E test has been independently re-run on owner Mac.** Expected updated unit total: **105 tests / 26 files**.
+
+## Next commands
+```bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin fix/rlg-approved-evidence-gate-dec20
+git switch --detach FETCH_HEAD
+npm run build
+bash tests/http/run-local-postgrest-e2e.sh
+```
+
+Use only isolated checkout with no `.env` files and local Docker daemon. No hosted changes, deployment or financial activity authorized. PR #11 remains draft, production NO-GO.

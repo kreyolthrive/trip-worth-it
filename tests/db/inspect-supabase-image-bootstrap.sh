@@ -40,5 +40,13 @@ for f in /docker-entrypoint-initdb.d/migrate.sh /usr/local/bin/docker-entrypoint
   grep -nE "supabase_admin|init-scripts|migrate.sh|docker-entrypoint-initdb.d|CREATE ROLE" "$f" || true
  fi
 done
+echo "[BOOTSTRAP] Migration runner control flow (first 95 lines)"
+sed -n "1,95p" /docker-entrypoint-initdb.d/migrate.sh
+echo "[BOOTSTRAP] Initial schema role bootstrap (first 135 lines)"
+sed -n "1,135p" /docker-entrypoint-initdb.d/init-scripts/00000000000000-initial-schema.sql
+echo "[BOOTSTRAP] Image init-scripts README"
+cat /docker-entrypoint-initdb.d/init-scripts/README.md
+echo "[BOOTSTRAP] Docker entrypoint init-file dispatch (lines 300-365)"
+sed -n "300,365p" /usr/local/bin/docker-entrypoint.sh
 '
 echo "[BOOTSTRAP] PASS diagnostic complete; no existing database inspected or modified"

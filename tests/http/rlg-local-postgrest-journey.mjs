@@ -65,6 +65,25 @@ try{
  const denied=await fetch(api+"/rlg_vehicle_placements?select=id");
  assert([401,403].includes(denied.status),"Anonymous access must be blocked");
  console.log("[QA HTTP] PASS anonymous placement reads denied");
+ // Operations page is protected by the same real /internal HTTP boundary.
+ const opsUrl=app+"/internal/pilot-operations";
+ const forbidden=await fetch(opsUrl,{redirect:"manual"});
+ status(forbidden,401,"anonymous pilot operations denied");
+ const wrong=await fetch(opsUrl,{redirect:"manual",headers:{
+  Authorization:"Basic "+Buffer.from(process.env.RLG_LOCAL_INTERNAL_USER+":incorrect").toString("base64")
+ }});
+ status(wrong,401,"wrong operator credentials denied");
+ const ops=async()=>fetch(opsUrl,{redirect:"manual",headers:{
+  Authorization:"Basic "+Buffer.from(process.env.RLG_LOCAL_INTERNAL_USER+":"+process.env.RLG_LOCAL_INTERNAL_PASS).toString("base64")
+ },cache:"no-store"});
+ const emptyOps=await ops();
+ status(emptyOps,200,"authorized founding pilot operations");
+ const emptyOpsHtml=await emptyOps.text();
+ assert(emptyOpsHtml.includes("Founding Pilot Operations"),"internal operations heading is present");
+ assert(emptyOpsHtml.includes("Business application review queue"),"private review queue is visible");
+ assert(!emptyOpsHtml.includes("Local QA Reviewer"),"owner contact must not render");
+ console.log("[QA HTTP] PASS initial restricted operations workspace");
+
  const missing=await browser("/p/invalid-qr-token");
  status(missing,404,"invalid QR rejected");
  const unknown=await browser("/go/__not-a-real-listing__");
@@ -89,6 +108,13 @@ try{
  assert.equal(intakeRows.length,1,"exactly one synthetic application stored");
  assert.equal(intakeRows[0].status,"new","intake status remains pending");
  assert.equal(intakeRows[0].consent_to_feature,true,"synthetic consent persisted");
+ const pendingOps=await ops();
+ status(pendingOps,200,"operations snapshot after intake");
+ const pendingOpsHtml=await pendingOps.text();
+ assert(pendingOpsHtml.includes("QA synthetic listing"),"pending application in operator queue");
+ assert(pendingOpsHtml.includes("Not approved"),"intake does not imply publication");
+ assert(!pendingOpsHtml.includes("synthetic-only@example.test"),"contact email not exposed");
+ console.log("[QA HTTP] PASS pending application visible without private contact information");
  const notListedYet=await rest("/rlg_businesses?select=id&slug=eq."+business);
  assert.equal(notListedYet.length,0,"application must not create a directory listing");
  // Separate server-only manual curation step; this QA script impersonates an operator.
@@ -148,6 +174,13 @@ try{
  assert.equal(persistedReview[0].status,"approved","reviewer decision persisted");
  const published=await rest("/rlg_public_verified_businesses?select=id,slug&slug=eq."+business);
  assert.equal(published.length,1,"reviewed synthetic merchant must be published exactly once");
+ const approvedOps=await ops();
+ status(approvedOps,200,"operations snapshot after separate approval");
+ const approvedOpsHtml=await approvedOps.text();
+ assert(approvedOpsHtml.includes("Reviewed and published"),"approved count label visible");
+ assert(approvedOpsHtml.includes("Approved listing"),"linked approved merchant reflected");
+ assert(!approvedOpsHtml.includes("synthetic-only@example.test"),"owner email remains hidden");
+ console.log("[QA HTTP] PASS reviewed merchant visible in restricted operations workspace");
  console.log("[QA HTTP] PASS separate reviewer evidence unlocks publication");
 
  // Passenger-facing publication: partner claims must follow the authoritative

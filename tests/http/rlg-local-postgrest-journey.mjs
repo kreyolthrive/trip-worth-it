@@ -74,7 +74,7 @@ try{
  const submitted=await fetch(app+"/api/business-intake",{
   method:"POST",headers:{"Content-Type":"application/json"},
   body:JSON.stringify({
-   businessName:"Synthetic South Florida QA Operator",
+   businessName:"The Compere Touch",
    ownerName:"Local QA Reviewer",email:"synthetic-only@example.test",
    category:"Care & Recovery",description:"Disposable QA application only.",
    website:"https://example.test/qa",addressOrServiceArea:"Miami-Dade",
@@ -85,10 +85,16 @@ try{
  const acknowledgement=await submitted.json();
  assert.deepEqual(acknowledgement,{ok:true,status:"received_for_review"},
    "intake must not return applicant contact details or promise approval");
- const intakeRows=await rest("/business_intake_leads?select=id,business_name,status,consent_to_feature&business_name=eq.Synthetic%20South%20Florida%20QA%20Operator");
+ const intakeRows=await rest("/business_intake_leads?select=id,business_name,status,consent_to_feature&business_name=eq.The%20Compere%20Touch");
  assert.equal(intakeRows.length,1,"exactly one synthetic application stored");
  assert.equal(intakeRows[0].status,"new","intake status remains pending");
  assert.equal(intakeRows[0].consent_to_feature,true,"synthetic consent persisted");
+ const listingRows=await rest("/rlg_businesses?select=id,business_name,slug&slug=eq."+business);
+ assert.equal(listingRows.length,1,"expected one separately curated QA directory fixture");
+ assert.equal(listingRows[0].business_name,intakeRows[0].business_name,
+   "reviewed listing must match the submitted business name");
+ assert.equal(listingRows[0].id,"44444444-4444-4444-8444-444444444444",
+   "approval must refer to the expected synthetic QA listing");
  const pendingPublications=await rest("/rlg_public_verified_businesses?select=id&slug=eq."+business);
  assert.equal(pendingPublications.length,0,"application does not authorize publication");
  const pendingPage=await browser("/miami?view=all");
@@ -111,6 +117,10 @@ try{
    reviewed_by:"qa-test",status:"approved"
   })
  });
+ const persistedReview=await rest("/rlg_business_verification_evidence?select=business_id,status,reviewed_by&business_id=eq."+listingRows[0].id);
+ assert.equal(persistedReview.length,1,"one explicit synthetic review recorded");
+ assert.equal(persistedReview[0].business_id,listingRows[0].id,"review links to the submitted business fixture");
+ assert.equal(persistedReview[0].status,"approved","reviewer decision persisted");
  const published=await rest("/rlg_public_verified_businesses?select=id,slug&slug=eq."+business);
  assert.equal(published.length,1,"reviewed synthetic merchant must be published exactly once");
  console.log("[QA HTTP] PASS separate reviewer evidence unlocks publication");

@@ -13,3 +13,9 @@ The report intentionally counts only `is_qa=true` events with a test-run ID, eve
 **Next gate:** owner Mac runs `npm run build`, then disposable local HTTP QA before treating this as accepted. Estimated new total: **97 tests across 24 test files**. No production deployment, schema mutation, payment/earnings activation, or permission change has been made.
 
 **Release: NO-GO.** The independently reviewed least-privilege migration and full historical replay remain unresolved. Driver/business recruitment can continue separately from real in-car code deployment.
+
+## Owner Mac QA report at a033ef4: 96/97 tests, one assertion-only failure
+
+User Mac ran `npm run build` against `a033ef4`. Vitest discovered 24 files / 97 tests: **96 passed, 1 failed**. The sole failed assertion required a contiguous `"not a measure of real passengers"` substring in `app/internal/qa-placement-evidence/page.tsx`; JSX source inserted a newline between `not` and `a measure`. All 3 aggregation unit tests and the preview-only boundary test passed. Since test execution failed, lint, TypeScript and Next.js build did **not** run on this revision.
+
+Commit `4791685` updates the source-inspection test to normalize whitespace before checking the existing disclosure (without removing or weakening it). **Follow-up 97/97 result is pending.** The previous accepted clean full build is still `d08dade` (92/92 tests), not `a033ef4`.

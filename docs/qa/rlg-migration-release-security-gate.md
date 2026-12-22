@@ -99,3 +99,11 @@ Full-history replay, independent security review, and the forward hardening migr
 User Mac ran `tests/db/run-disposable-history-replay.sh` at `2361de6`. The script started a network-disabled, no-port disposable PostgreSQL 17 container, but `pg_isready` returned readiness before the configured target database `rlg_history_qa` existed. Bootstrap `psql` failed with `FATAL: database "rlg_history_qa" does not exist`, exit code **2**. The cleanup trap successfully removed disposable container/data.
 
 Commit `dfab44e` fixes this by requiring an actual successful `psql ... -d rlg_history_qa -Atqc 'select current_database()'` query and matching response before running bootstrap. Historical snapshot and eight migrations have **not yet run**, and no schema compatibility conclusion follows from this first attempt. No existing Rider Local Guide or BizSproutAI container was altered.
+
+## December 22 diagnostic replay: missing Supabase Vault in plain PostgreSQL
+
+User Mac at `860cbdd` confirmed the target database readiness correction: `[HISTORY] PASS target database accepts queries`. The harness then began applying the exact remote schema snapshot but failed at `CREATE EXTENSION supabase_vault` because `postgres:17` lacks `supabase_vault.control`. **Exit code 1**; disposable container/data removed. This is a database-image compatibility blocker, not a proven SQL migration failure, and **none of the eight later migrations ran**.
+
+Commit `b636904` allows an explicitly selected **locally cached** image via `RLG_HISTORY_IMAGE`, refusing uncached images and Docker pulls. No running database is reused; no network or host port is exposed. Next run: use read-only `docker image ls` to identify an existing Supabase PostgreSQL 17 image, verify its provenance and correct extension support, then set `RLG_HISTORY_IMAGE` to its exact tag. If no compatible image exists locally, do not bypass/drop the extension and do not consume paid or hosted resources.
+
+**NO-GO** pending real full-history replay and independent security sign-off.

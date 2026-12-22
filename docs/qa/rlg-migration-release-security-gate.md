@@ -129,3 +129,11 @@ User Mac ran the image-matched disposable replay at commit `486064e`. The dispos
 Do not patch the historical schema, fabricate a privileged role, or use the existing QA database as a substitute. Commit `74f367f` adds `tests/db/inspect-supabase-image-bootstrap.sh`, a read-only inspection of cached image entrypoint/init-script filenames and relevant role creation references. The next engineering decision depends on confirming the actual supported role bootstrap order in that image. The script starts no database, binds no ports, pulls no image, and touches no existing container.
 
 **Release NO-GO.** Complete snapshot-plus-eight-migration replay still not verified.
+
+## December 22 cached image initialization-script inspection — PASS (read-only)
+
+User Mac ran `tests/db/inspect-supabase-image-bootstrap.sh` at commit `6a4d97a`, exit code **0**. Exact cached image `public.ecr.aws/supabase/postgres:17.11.0.006` advertises `docker-entrypoint.sh` and `postgres -D /etc/postgresql`. The image contains `/docker-entrypoint-initdb.d/migrate.sh`, a `migrations/` directory and six `init-scripts/` files including `00000000000000-initial-schema.sql`. The runner uses `supabase_admin` early and later processes init scripts; direct image invocation in the replay harness exited with a missing `supabase_admin` role.
+
+**Next diagnostic:** commit `5b3e603` extends that read-only image inspector to print the relevant runner control flow, initial role-bootstrap schema, and entrypoint dispatch. We have **not established whether** image initialization needs specific CLI-supplied environment variables, an earlier bootstrap, or a different invocation mode. Do not guess/create broad-privilege roles or modify the historical SQL until the exact bootstrap contract is observed.
+
+**No full-history replay performed. Release NO-GO.**

@@ -11,7 +11,8 @@ test -f .next/BUILD_ID || { echo "[E2E] Run npm run build first" >&2; exit 2; }
 for file in tests/db/rlg-pr10-local-fixture.sql \
   supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql \
   supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql \
-  tests/http/rlg-local-postgrest-journey.mjs; do
+  tests/http/rlg-local-postgrest-journey.mjs \
+  docs/qa/rlg-publication-latest-review-local-patch.sql; do
  test -f "$file" || { echo "[E2E] Missing $file" >&2; exit 2; }
 done
 
@@ -76,6 +77,7 @@ apply() {
 apply tests/db/rlg-pr10-local-fixture.sql
 apply supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql
 apply supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql
+apply docs/qa/rlg-publication-latest-review-local-patch.sql
 
 # Synthetic QA fixtures only. No real drivers, user accounts or merchants.
 docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa <<'SQL' > "$TMP/fixtures.log"
@@ -84,6 +86,9 @@ values ('11111111-1111-4111-8111-111111111111','local-qa-driver-a','Miami','acti
 ('22222222-2222-4222-8222-222222222222','local-qa-driver-b','Fort Lauderdale','active');
 insert into public.rlg_businesses(id,slug,business_name,category,is_active)
 values ('44444444-4444-4444-8444-444444444444','the-compere-touch','QA synthetic listing','care',true);
+insert into public.rlg_business_verification_evidence
+ (business_id,source_type,source_reference,evidence_summary,reviewed_by,status)
+values ('44444444-4444-4444-8444-444444444444','other','LOCAL-HTTP-E2E','Synthetic approval for isolated HTTP test only','qa-test','approved');
 SQL
 
 # Docker exec must attach STDIN (-i) to apply the heredoc. Refuse a false
@@ -95,10 +100,12 @@ select
                '22222222-2222-4222-8222-222222222222')
     and status='active')::text || ':' ||
  (select count(*) from public.rlg_businesses
-  where slug='the-compere-touch' and is_active=true)::text
+  where slug='the-compere-touch' and is_active=true)::text || ':' ||
+ (select count(*) from public.rlg_public_verified_businesses
+  where slug='the-compere-touch')::text
 ")"
-if [[ "$FIXTURE_COUNT" != "2:1" ]]; then
- echo "[E2E] FAIL synthetic fixtures unavailable (expected 2 active drivers and 1 active listing; observed $FIXTURE_COUNT)" >&2
+if [[ "$FIXTURE_COUNT" != "2:1:1" ]]; then
+ echo "[E2E] FAIL synthetic fixtures unavailable (expected 2 active drivers, 1 active listing, 1 currently approved publication; observed $FIXTURE_COUNT)" >&2
  cat "$TMP/fixtures.log" >&2
  exit 1
 fi

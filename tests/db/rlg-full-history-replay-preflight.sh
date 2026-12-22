@@ -24,11 +24,20 @@ python3 tests/db/audit-migration-integrity.py
 echo "[REPLAY] Active containers: names/ports only"
 docker ps --format 'table {{.Names}}\t{{.Ports}}'
 echo "[REPLAY] Shared source baseline requirements:"
+snapshot="supabase/schema-snapshots/20260819145556_remote_schema.sql"
+if [[ -f "$snapshot" ]]; then
+  echo "[REPLAY] HISTORICAL SNAPSHOT CANDIDATE: $snapshot (NOT a migration; must be replay-validated)"
+else
+  echo "[REPLAY] BLOCKED: expected historical baseline snapshot not present"
+fi
 blocked=0
 for table in drivers rlg_businesses business_actions; do
   files="$(grep -liE "create[[:space:]]+table([[:space:]]+if[[:space:]]+not[[:space:]]+exists)?[[:space:]]+(public\\.)?\"?$table\"?([[:space:]]|\\()" supabase/migrations/*.sql 2>/dev/null || true)"
   if [[ -z "$files" ]]; then
     echo "[REPLAY] BLOCKED: baseline table creation missing from migrations: public.$table"
+    if [[ -f "$snapshot" ]] && grep -qiE "CREATE TABLE IF NOT EXISTS \"public\"\\.\"$table\"" "$snapshot"; then
+      echo "[REPLAY] SNAPSHOT contains candidate definition for public.$table"
+    fi
     blocked=1
   else
     echo "[REPLAY] Creation candidate for public.$table: $files"

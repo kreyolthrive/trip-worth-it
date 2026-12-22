@@ -41,6 +41,24 @@ create table public.rlg_businesses (
  participation_tier text default 'free',
  is_active boolean not null default true
 );
+-- Disposable intake storage mirrors the fields written by /api/business-intake.
+-- No hosted migration is implied; applications do not grant publication.
+create table public.business_intake_leads (
+ id uuid primary key default gen_random_uuid(),
+ business_name text not null, owner_name text not null,
+ phone text, email text, category text not null,
+ business_description text not null, website text,
+ address_or_service_area text, offer text, preferred_cta text not null,
+ logo_or_image_url text, notes text,
+ consent_to_feature boolean not null default false,
+ source text not null, status text not null default 'new'
+   check (status in ('new', 'reviewed', 'rejected')),
+ created_at timestamptz not null default now()
+);
+alter table public.business_intake_leads enable row level security;
+revoke all on public.business_intake_leads from public, anon, authenticated;
+grant select, insert on public.business_intake_leads to service_role;
+
 alter table public.drivers enable row level security;
 alter table public.rlg_businesses enable row level security;
 -- Local Supabase service_role parity for the current event authority trigger:

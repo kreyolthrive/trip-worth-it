@@ -136,7 +136,7 @@ begin
   end if;
   if new.event_type='business_action_click' and
      (new.business_slug is null or not exists(
-       select 1 from public.rlg_businesses b where b.slug=new.business_slug and b.is_active=true)) then
+       select 1 from public.rlg_public_verified_businesses b where b.slug=new.business_slug)) then
     raise exception 'Business action needs a current published business';
   end if;
   return new;
@@ -175,13 +175,20 @@ create or replace view public.rlg_public_verified_businesses
 with (security_invoker = true, security_barrier = true) as
 select b.id, b.slug, b.business_name, b.category, b.description,
        b.neighborhood, b.city, b.state, b.website, b.image_url, b.logo_url,
-       b.rating, b.price_tier, b.participation_tier
+       b.rating, b.price_tier, b.participation_tier,
+       -- Server-side recommendation fields. The view remains service-role-only.
+       b.address, b.phone, b.latitude, b.longitude,
+       b.localness_score, b.quality_score, b.is_verified, b.is_active
 from public.rlg_businesses b
 where b.is_active = true
-  and exists (
-    select 1 from public.rlg_business_verification_evidence e
-    where e.business_id = b.id and e.status = 'approved'
-  );
+  -- Latest review wins: a newer rejection or needs_review revokes eligibility.
+  and (
+    select e.status
+    from public.rlg_business_verification_evidence e
+    where e.business_id = b.id
+    order by e.reviewed_at desc, e.created_at desc, e.id desc
+    limit 1
+  ) = 'approved';
 
 -- All new authority tables are server-only. No browser write or read privileges.
 alter table public.rlg_vehicle_placements enable row level security;

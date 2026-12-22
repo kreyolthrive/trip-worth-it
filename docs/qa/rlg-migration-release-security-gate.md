@@ -115,3 +115,9 @@ User Mac `docker image ls` confirmed `public.ecr.aws/supabase/postgres:17.11.0.0
 Use the updated disposable harness with `RLG_HISTORY_IMAGE=public.ecr.aws/supabase/postgres:17.11.0.006`; it does not publish host ports or reuse/alter the existing QA or BizSproutAI stacks. **Do not claim success until the complete snapshot and all eight migrations execute with exit 0.** Supabase-managed image initialization may reveal further prerequisites requiring safe correction.
 
 Only a local image candidate has been verified; no replay results for this image have yet been supplied.
+
+## December 22 Supabase image process exited before readiness
+
+User Mac ran replay with cached `public.ecr.aws/supabase/postgres:17.11.0.006` at `30ac77b`. The disposable container disappeared before the target DB became queryable, yielding exit code **1**. Original harness used `docker run --rm`, preventing inspection of its failure. Consequently the snapshot and all eight migrations were **not** run with this image.
+
+Commit `a695995` removes `--rm` from disposable `docker run`, inspects early container exit state, and prints the disposable container's terminal Docker logs before its existing EXIT trap forcibly removes that exact container. No host ports, volume reuse or networks are enabled; none of the existing QA or BizSproutAI containers is targeted. Next run should capture the actual Supabase image initialization error. Do not infer the cause until logs are available.

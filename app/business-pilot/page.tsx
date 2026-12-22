@@ -13,11 +13,11 @@ export default function BusinessPilotPage() {
 
         <section className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
           <p className="text-xs font-black uppercase tracking-[0.2em] text-cyan-700">
-            Free Miami Pilot
+            Founding Business Partners · Miami-Dade & Broward
           </p>
 
           <h1 className="mt-4 text-4xl font-black tracking-tight text-slate-950">
-            Feature your business in front of local riders
+            Help passengers discover your local business
           </h1>
 
           <p className="mt-4 text-base leading-7 text-slate-600">

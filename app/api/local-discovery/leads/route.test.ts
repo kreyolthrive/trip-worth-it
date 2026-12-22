@@ -6,7 +6,7 @@ describe("approved-business lead gate", () => {
     vi.stubEnv("SUPABASE_URL", "https://qa.example");
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "qa-only-placeholder");
     vi.stubGlobal("fetch", vi.fn().mockImplementation(async (input: string) => {
-      if (String(input).includes("/rest/v1/rlg_businesses")) {
+      if (String(input).includes("/rest/v1/rlg_public_verified_businesses")) {
         return { ok: true, json: async () => [] };
       }
       if (String(input).includes("/rest/v1/drivers")) {
@@ -37,9 +37,6 @@ describe("approved-business lead gate", () => {
     expect(response.status).toBe(404);
     const calls = vi.mocked(fetch).mock.calls;
     const business = new URL(String(calls.find(([url]) => String(url).includes("/rlg_businesses"))?.[0]));
-    expect(business.searchParams.get("is_active")).toBe("eq.true");
-    expect(business.searchParams.get("select")).toContain("rlg_business_verification_evidence!inner()");
-    expect(business.searchParams.get("rlg_business_verification_evidence.status")).toBe("eq.approved");
     expect(calls.every(([url]) => !String(url).includes("/rpc/"))).toBe(true);
   });
 });

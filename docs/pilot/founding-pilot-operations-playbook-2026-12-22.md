@@ -50,3 +50,11 @@ No real personal contact details should appear in public analytics, synthetic te
 `/internal/pilot-operations` is read-only. It queries only a strictly isolated preview or disposable loopback PostgREST instance. It shows latest 50 application records without contact details, active QA driver records, and reviewed-and-published linkage only when a reviewed intake's business ID is present in the approved publication view. These are QA-record counts, not confirmed live participants. The page cannot approve/reject/publish or mutate a database.
 
 The local fixture has `reviewed_business_id`, but a hosted preview may not: until independently migrated and authorized, the UI fails safely with a generic unavailable message. Do not add hosted columns just to make the dashboard display.
+
+## December 22 owner-verified build and next HTTP operations gate
+
+Owner Mac ran `npm run build` at `688c6c7` and confirmed **108/108 tests across 27 files**, zero ESLint errors (two existing image optimization warnings), TypeScript and Next.js build success, and the new dynamic `/internal/pilot-operations` route in the route manifest. The read-only workspace is build accepted.
+
+The disposable local `tests/http/run-local-postgrest-e2e.sh` now creates a random temporary operator password and passes it only to its loopback Next.js process and HTTP test client. The integration test checks anonymous access **401**, invalid credentials **401**, and an authorized operations page **200**. After a synthetic business application, the queue should show its pending status without email or other contact fields. After separate review and approval evidence, the restricted queue should show its linked approval. No production auth, hosted data, or real merchant information is used.
+
+**The new HTTP integration steps have NOT YET been executed or verified on the owner Mac.** New contract-test expectation: **109 tests in 27 files**. Run `npm run build`, then `bash tests/http/run-local-postgrest-e2e.sh` from the clean isolated checkout with Docker running. A successful result is still only local QA, not a hosted security approval. PR #11 remains draft; production stays NO-GO.

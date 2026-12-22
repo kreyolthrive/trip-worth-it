@@ -126,10 +126,20 @@ try{
  })});
  const revokedRows=await rest("/rlg_public_verified_businesses?select=id&slug=eq."+business);
  assert.equal(revokedRows.length,0,"revoked business must disappear from service publication view");
- const revokedMerchantClick=await browser("/go/"+business,cookie);
- assert([307,404].includes(revokedMerchantClick.status),"revoked business navigation is gated or unattributed");
+ // Use a brand-new idempotency key: reusing the old cookie click would only
+ // test duplicate suppression, not the database's merchant-approval guard.
+ const revokedEventResponse=await fetch(api+"/rlg_placement_events",{
+  method:"POST",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify({
+   placement_id:placementId,assignment_id:assignmentA,driver_id:driverA,
+   campaign_code:"miami_qa",event_type:"business_action_click",
+   business_slug:business,idempotency_key:"placement:business_action_click:"+randomBytes(32).toString("hex"),
+   is_qa:true,test_run_id:runId,metadata:{source:"qa-revocation-negative-test"}
+  })
+ });
+ assert([400,403,409,422].includes(revokedEventResponse.status),
+   "a new event for a revoked merchant must fail at database trigger");
  rows=await events();validateEventSet(rows,placementId,assignmentA,1,1);
- console.log("[QA HTTP] PASS revoked merchant cannot create a second credited click");
+ console.log("[QA HTTP] PASS revoked merchant blocked by authoritative event trigger");
  await rest(evidenceBase,{method:"POST",body:JSON.stringify({
   business_id:"44444444-4444-4444-8444-444444444444",
   source_type:"other",source_reference:"LOCAL-HTTP-REAPPROVE",

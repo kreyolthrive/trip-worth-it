@@ -136,11 +136,10 @@ async function fetchBusiness(
   slug: string
 ) {
   const response = await fetch(
-    `${supabaseUrl}/rest/v1/rlg_businesses` +
-      `?select=id,slug,business_name,category,rlg_business_verification_evidence!inner()` +
+    `${supabaseUrl}/rest/v1/rlg_public_verified_businesses` +
+      `?select=id,slug,business_name,category` +
       `&slug=eq.${encodeURIComponent(slug)}` +
       `&is_active=eq.true` +
-      `&rlg_business_verification_evidence.status=eq.approved` +
       `&limit=1`,
     {
       headers: getHeaders(serviceRoleKey),

@@ -65,6 +65,30 @@ describe("public business pilot intake safety", () => {
     expect((options as RequestInit).headers).toMatchObject({ Prefer: "return=minimal" });
   });
 
+  it("uses PostgREST root only for explicitly enabled disposable loopback QA", async () => {
+    vi.stubEnv("SUPABASE_URL", "http://127.0.0.1:55442");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "x".repeat(48));
+    vi.stubEnv("RLG_LOCAL_POSTGREST_KEY", "x".repeat(48));
+    vi.stubEnv("RLG_LOCAL_POSTGREST_QA", "I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA");
+    vi.stubEnv("VERCEL", "");
+    vi.stubEnv("VERCEL_ENV", "");
+    const { POST } = await import("./route");
+    expect((await POST(post(good))).status).toBe(202);
+    expect(String(vi.mocked(fetch).mock.calls[0][0]))
+      .toBe("http://127.0.0.1:55442/business_intake_leads");
+  });
+
+  it("does not enable loopback bypass for any remote host", async () => {
+    vi.stubEnv("SUPABASE_URL", "https://preview.example.test");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "x".repeat(48));
+    vi.stubEnv("RLG_LOCAL_POSTGREST_KEY", "x".repeat(48));
+    vi.stubEnv("RLG_LOCAL_POSTGREST_QA", "I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA");
+    const { POST } = await import("./route");
+    expect((await POST(post(good))).status).toBe(202);
+    expect(String(vi.mocked(fetch).mock.calls[0][0]))
+      .toBe("https://preview.example.test/rest/v1/business_intake_leads");
+  });
+
   it("fails closed on unavailable storage", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("private test failure")));
     const { POST } = await import("./route");

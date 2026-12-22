@@ -31,10 +31,7 @@ describe("recommendation publication gate", () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const requestedUrl = String(mockFetch.mock.calls[0][0]);
     const url = new URL(requestedUrl);
-    expect(url.pathname).toBe("/rest/v1/rlg_businesses");
-    expect(url.searchParams.get("is_active")).toBe("eq.true");
-    expect(url.searchParams.get("select")).toContain("rlg_business_verification_evidence!inner()");
-    expect(url.searchParams.get("rlg_business_verification_evidence.status")).toBe("eq.approved");
+    expect(url.pathname).toBe("/rest/v1/rlg_public_verified_businesses");
     expect(url.searchParams.get("is_verified")).toBeNull();
     expect((await response.json()).recommendations).toEqual([]);
   });

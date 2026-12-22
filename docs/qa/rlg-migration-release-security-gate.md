@@ -45,3 +45,16 @@ The next release patch must be a **forward migration** created using `supabase m
 - GitHub Actions billing restriction resolved and CI green; independent security reviewer explicitly approves.
 
 **Current decision:** NO-GO. The previously passed synthetic QR and passenger HTTP journeys remain valid, scoped baselines, not full release approval.
+
+## December 22 local environment preflight (user-provided evidence)
+
+- Supabase CLI: **2.122.0**, newer v3.7.0 advertised; no upgrade necessary merely for this read-only preflight.
+- `supabase status` in the source worktree reported **Not linked**, deprecated `[inbucket]` config, and missing container `supabase_db_trip-worth-it`. This is the **default stack**, not the separately running QA instance.
+- `supabase_db_rlg-pr10-isolated-qa-20261219`: healthy on **127.0.0.1:55422 -> 5432**; separate BizSproutAI `auth-stack` containers remain running; git status clean.
+- Repository `supabase/config.toml` uses `project_id = "trip-worth-it"`, `[db].port = 54322`, `[db.seed].sql_paths = ["./seed.sql"]`, and `[inbucket]`; these could collide with or conflict with current stacks if used without isolation.
+- First checked historical migration references base tables `public.drivers`, `public.rlg_businesses`, and `public.business_actions`. Presence of all prerequisites in the repository migration chain remains to be established.
+- `supabase/seed.sql` was not found in the reviewed branch path. Do not attempt a default reset until the missing seed dependency is safely handled in a disposable project.
+
+A read-only script `tests/db/rlg-full-history-replay-preflight.sh` inventories local Docker availability, migration names/checksums, referenced base-table creation candidates, and seed presence. This is **not** a schema replay and should not be marked as one.
+
+**No changes** to the active QA or BizSproutAI containers, hosted Supabase, data, payments or Vercel. Remain **NO-GO**.

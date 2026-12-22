@@ -1,7 +1,8 @@
 import DirectoryViewLink from "@/components/DirectoryViewLink";
 import TrackedOutboundLink from "@/components/TrackedOutboundLink";
-import { miamiPublicCatalog, getMiamiCatalogSections, getPublicListingStatus } from "@/lib/miamiCatalog";
+import { miamiPublicCatalog, getMiamiCatalogSections } from "@/lib/miamiCatalog";
 import { getCuratedCatalogSections } from "@/lib/curatedCatalog";
+import { getCurrentlyApprovedPilotSlugs } from "@/lib/rlgPublicationServer";
 import MiamiDiscoverySearch from "@/components/MiamiDiscoverySearch";
 import BusinessActionTracker from "@/components/BusinessActionTracker";
 import BusinessMediaGallery from "@/components/BusinessMediaGallery";
@@ -457,7 +458,7 @@ function BusinessMediaPanel({
   );
 }
 
-function FeaturedCard({ business }: { business: FeaturedBusiness }) {
+function FeaturedCard({ business, currentlyApproved }: { business: FeaturedBusiness; currentlyApproved: boolean }) {
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-[2.25rem] border border-slate-200 bg-white p-3 shadow-[0_28px_80px_-44px_rgba(15,23,42,0.78)] transition duration-500 hover:-translate-y-1 hover:shadow-[0_36px_90px_-44px_rgba(6,182,212,0.3)] sm:p-4">
       <BusinessMediaPanel business={business} />
@@ -479,7 +480,7 @@ function FeaturedCard({ business }: { business: FeaturedBusiness }) {
           {business.description}
         </p>
         <p className="mt-4 rounded-2xl bg-cyan-50 px-4 py-3 text-sm font-bold leading-5 text-cyan-950">
-          {business.slug === "the-compere-touch" ? business.offer : "Independent public listing · no partnership or special offer implied"}
+          {currentlyApproved ? (business.offer ?? "Currently approved pilot listing") : "Independent public listing · no current pilot-partner approval or special offer implied"}
         </p>
 
         <div className="mt-auto grid gap-3 pt-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
@@ -487,7 +488,7 @@ function FeaturedCard({ business }: { business: FeaturedBusiness }) {
             {business.cta}
           </TrackedOutboundLink>
 
-          {business.slug === "the-compere-touch" ? <a
+          {business.slug === "the-compere-touch" && currentlyApproved ? <a
             href="#request-info"
             data-lead-business={business.name}
             data-lead-business-slug={business.slug}
@@ -512,9 +513,11 @@ function FeaturedCard({ business }: { business: FeaturedBusiness }) {
 function ListingCard({
   listing,
   section,
+  currentlyApproved,
 }: {
   listing: BusinessListing;
   section: ListingSection;
+  currentlyApproved: boolean;
 }) {
   return (
     <article
@@ -551,9 +554,9 @@ function ListingCard({
             <p className="text-slate-500">{listing.listingType === "regional_provider" ? "Regional service provider" : "Local business or attraction"}</p>
           </div>
         ) : null}
-        <p className="mt-2 text-xs font-semibold text-slate-500">{getPublicListingStatus({pilotStatus: listing.pilotStatus ?? "unclaimed"})}</p>
+        <p className="mt-2 text-xs font-semibold text-slate-500">{currentlyApproved ? "Currently approved pilot merchant" : "Independent public listing · no current pilot-partner approval"}</p>
 
-        {listing.offer ? (
+        {listing.offer && currentlyApproved ? (
           <p className="mt-4 rounded-2xl bg-cyan-50 px-3 py-2 text-sm font-black leading-5 text-cyan-950">
             {listing.offer}
           </p>
@@ -565,7 +568,7 @@ function ListingCard({
         </TrackedOutboundLink>
         {listing.address && !/service area|unconfirmed/i.test(listing.address) ? <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(listing.name + ", " + listing.address)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center justify-center rounded-full border border-slate-200 bg-white px-4 text-sm font-black text-slate-900 hover:border-cyan-300">Find on Maps</a> : null}
 
-        {listing.slug === "the-compere-touch" ? <a
+        {listing.slug === "the-compere-touch" && currentlyApproved ? <a
           href="#request-info"
           data-lead-business={listing.name}
           data-lead-business-slug={listing.slug}
@@ -589,6 +592,7 @@ function ListingCard({
 
 export default async function MiamiPage({ searchParams }: { searchParams: Promise<{view?: string}> }) {
   const { view } = await searchParams;
+  const approvedPilotSlugs = await getCurrentlyApprovedPilotSlugs();
   const fullDirectory = view === "all";
   const listingSections = fullDirectory ? allListingSections : curatedListingSections;
   return (
@@ -738,7 +742,7 @@ export default async function MiamiPage({ searchParams }: { searchParams: Promis
 
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {featuredBusinesses.map((business) => (
-              <FeaturedCard key={business.name} business={business} />
+              <FeaturedCard key={business.name} business={business} currentlyApproved={approvedPilotSlugs.has(business.slug)} />
             ))}
           </div>
         </div>
@@ -815,6 +819,7 @@ export default async function MiamiPage({ searchParams }: { searchParams: Promis
                     key={listing.name}
                     listing={listing}
                     section={section}
+                    currentlyApproved={approvedPilotSlugs.has(listing.slug)}
                   />
                 ))}
               </div>

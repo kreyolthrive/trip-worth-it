@@ -93,3 +93,9 @@ The accepted snapshot inventory at `d9c8313` confirmed 8 base tables, 4 extensio
 IMPORTANT: bare `postgres:17` may lack `pg_stat_statements`, `supabase_vault`, or other Supabase-managed prerequisites, so failure is an actionable compatibility result, NOT proof that the migration SQL is intrinsically invalid. No real Supabase migration tracking or production-parity Auth is provided by this script. If it fails, capture the first failing SQL statement and resolve the prerequisites in a fully isolated Supabase-compatible image/stack before accepting the replay. Do not bypass or delete security/extension statements just to make it pass.
 
 Full-history replay, independent security review, and the forward hardening migration remain **NOT VERIFIED**. NO-GO remains.
+
+## December 22 first disposable historical replay — startup readiness failure, NOT migration failure
+
+User Mac ran `tests/db/run-disposable-history-replay.sh` at `2361de6`. The script started a network-disabled, no-port disposable PostgreSQL 17 container, but `pg_isready` returned readiness before the configured target database `rlg_history_qa` existed. Bootstrap `psql` failed with `FATAL: database "rlg_history_qa" does not exist`, exit code **2**. The cleanup trap successfully removed disposable container/data.
+
+Commit `dfab44e` fixes this by requiring an actual successful `psql ... -d rlg_history_qa -Atqc 'select current_database()'` query and matching response before running bootstrap. Historical snapshot and eight migrations have **not yet run**, and no schema compatibility conclusion follows from this first attempt. No existing Rider Local Guide or BizSproutAI container was altered.

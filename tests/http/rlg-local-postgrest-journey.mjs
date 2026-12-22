@@ -179,6 +179,15 @@ try{
  assert.equal(assignmentRows[0].driver_id,driverA,"issued assignment driver identity");
  assert.equal(activeDriverRows.length,1,"issued driver available and active through REST");
  console.log("[QA HTTP] PASS placement, assignment, driver independently readable via PostgREST");
+ // Database-assigned valid_from may be a few milliseconds ahead of the app
+ // clock immediately after issue. Wait only until the issued time is valid.
+ // Never bypass the real placement assignment validity check.
+ const initialEffectiveAt=Date.parse(assignmentRows[0].valid_from);
+ assert(Number.isFinite(initialEffectiveAt),"issued assignment valid_from must parse");
+ const initialWait=initialEffectiveAt-Date.now();
+ assert(initialWait < 5000,"database and Next clock skew exceeds safe initial QA wait");
+ if(initialWait > 0) await new Promise(resolve=>setTimeout(resolve,initialWait+25));
+ console.log("[QA HTTP] PASS first assignment became effective without bypassing validity");
  
  const scan=await browser("/p/"+token);
  status(scan,303,"active QR scan");

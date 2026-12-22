@@ -30,3 +30,7 @@
 ## Required continuation
 
 Do not repeat the passing local positive-path test without a code change impacting that path or a concrete regression reason. Next engineering priority: **passenger listing labels and merchant eligibility must reflect current verified approval, while preserving free, explicitly unclaimed directory discovery**. Then add tests for approved → rejected → reapproved passenger behavior and independent security review.
+
+## December 21 later build gate (user Mac)
+
+At `6c580bd`, user ran `npm run build`: **19/19** test files, **83/83** tests passed, ESLint **0 errors / 3 warnings**, TypeScript and Next.js 16.5.3 build passed; **19/19** static pages generated. This confirms the passenger approval-label changes built cleanly, but **not** yet the subsequently authored real-HTTP passenger approval/revocation/reinstatement assertions. Those tests are next and must run after rebuilding the newer source.

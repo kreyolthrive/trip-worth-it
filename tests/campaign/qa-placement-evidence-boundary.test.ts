@@ -13,7 +13,8 @@ describe("QA-only placement report boundary", () => {
     expect(source).toContain('"/rest/v1/rlg_placement_events?"');
     expect(source).toContain('is_qa: "eq.true"');
     expect(source).not.toContain("/rest/v1/pilot_events");
-    expect(source).toContain("not a measure of real passengers");
-    expect(source).toContain("not comprehensive");
+    const normalized = source.replace(/\s+/g, " ");
+    expect(normalized).toContain("not a measure of real passengers");
+    expect(normalized).toContain("not comprehensive");
   });
 });

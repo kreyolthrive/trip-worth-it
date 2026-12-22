@@ -85,6 +85,48 @@ assert.ok(body.includes("Not approved for merchant or driver reporting"), "Expec
 assert.ok(!body.includes(process.env.RLG_QA_PASS), "Operator secret must not appear in report");
 console.log("[QA] PASS authorized report safely unavailable without isolated preview DB");
 console.log("[QA] PASS no credentials printed, no hosted data accessed");
+
+// Public merchant intake HTTP rejection checks, without configuring a database.
+const intakeUrl = "http://127.0.0.1:" + process.env.RLG_QA_PORT + "/api/business-intake";
+const good = {
+  businessName: "Synthetic QA Bakery", ownerName: "Test Operator",
+  email: "qa@example.test", category: "Food & Restaurants",
+  description: "Synthetic non-public test listing", preferredCta: "Visit Website",
+  consent: true,
+};
+const intake = async (payload, contentType = "application/json") =>
+  fetch(intakeUrl, {
+    method: "POST",
+    headers: { "Content-Type": contentType },
+    body: typeof payload === "string" ? payload : JSON.stringify(payload),
+    signal: AbortSignal.timeout(5000),
+  });
+
+const invalidJson = await intake("{bad-json");
+assert.equal(invalidJson.status, 400, "Invalid JSON must be rejected");
+console.log("[QA] PASS malformed merchant JSON rejected: 400");
+
+const wrongType = await intake(JSON.stringify(good), "text/plain");
+assert.equal(wrongType.status, 415, "Non-JSON submissions must be rejected");
+console.log("[QA] PASS unsupported merchant content type rejected: 415");
+
+const tooLarge = await intake({ ...good, notes: "z".repeat(20000) });
+assert.equal(tooLarge.status, 413, "Oversized merchant payload must be rejected");
+console.log("[QA] PASS oversized merchant submission rejected: 413");
+
+const unsafeLink = await intake({ ...good, website: "javascript:alert(1)" });
+assert.equal(unsafeLink.status, 400, "Unsafe merchant link must be rejected");
+console.log("[QA] PASS unsafe merchant link rejected: 400");
+
+const noConsent = await intake({ ...good, consent: false });
+assert.equal(noConsent.status, 400, "Consent is required for application");
+console.log("[QA] PASS missing merchant consent rejected: 400");
+
+const validNoStorage = await intake(good);
+assert.equal(validNoStorage.status, 503, "Valid intake must fail safely when storage is not configured");
+const unavailable = await validNoStorage.text();
+assert.ok(!unavailable.includes(good.email), "Public error must not expose submitted email");
+console.log("[QA] PASS valid synthetic intake fails safely without DB: 503");
 JS
 
 echo "[QA] PASS real loopback Next.js HTTP access smoke test"

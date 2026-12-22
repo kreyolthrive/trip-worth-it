@@ -29,6 +29,7 @@ describe("approved-business resolution for actions", () => {
     expect(response.status).toBe(404);
     const calls = vi.mocked(fetch).mock.calls;
     const businessRequest = new URL(String(calls[0][0]));
+    expect(businessRequest.pathname).toBe("/rest/v1/rlg_public_verified_businesses");
     expect(calls.some(([url]) => String(url).includes("/rpc/rlg_record_business_action_with_referral"))).toBe(false);
   });
 });

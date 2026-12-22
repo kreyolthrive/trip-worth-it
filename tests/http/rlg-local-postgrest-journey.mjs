@@ -70,6 +70,16 @@ try{
  const unknown=await browser("/go/__not-a-real-listing__");
  status(unknown,404,"unknown business rejected");
 
+ // Passenger-facing publication: partner claims must follow the authoritative
+ // latest-review view, while independent catalog discovery stays available.
+ const approvedPage=await browser("/miami?view=all");
+ status(approvedPage,200,"currently approved passenger directory");
+ const approvedHtml=await approvedPage.text();
+ assert(approvedHtml.includes("Currently approved pilot merchant"),
+   "approved merchant must be labeled on passenger directory");
+ assert(approvedHtml.includes("Independent public listing"),
+   "unclaimed public discovery must remain available");
+ console.log("[QA HTTP] PASS approved merchant label and independent discovery");
  const issued=await rpc("issue",null,driverA,hash);
  assert(issued.placementId&&issued.assignmentId,"QA RPC did not return placement assignment");
  const placementId=issued.placementId, assignmentA=issued.assignmentId;
@@ -124,6 +134,14 @@ try{
   evidence_summary:"Synthetic approval withdrawal",reviewed_by:"qa-test",
   reviewed_at:new Date(Date.now()+1000).toISOString(),status:"rejected"
  })});
+ const revokedPage=await browser("/miami?view=all");
+ status(revokedPage,200,"revoked merchant passenger directory");
+ const revokedHtml=await revokedPage.text();
+ assert(!revokedHtml.includes("Currently approved pilot merchant"),
+   "revoked merchant must not display an approved pilot label");
+ assert(revokedHtml.includes("Independent public listing"),
+   "public directory must remain useful when approval is withdrawn");
+ console.log("[QA HTTP] PASS revoked merchant partner claim removed");
  const revokedRows=await rest("/rlg_public_verified_businesses?select=id&slug=eq."+business);
  assert.equal(revokedRows.length,0,"revoked business must disappear from service publication view");
  // Use a brand-new idempotency key: reusing the old cookie click would only
@@ -148,6 +166,11 @@ try{
  })});
 
 
+ const reapprovedPage=await browser("/miami?view=all");
+ status(reapprovedPage,200,"reapproved merchant passenger directory");
+ assert((await reapprovedPage.text()).includes("Currently approved pilot merchant"),
+   "fresh merchant approval must restore the passenger-facing status");
+ console.log("[QA HTTP] PASS reinstated merchant publication label restored");
  const changed=await rpc("replace",placementId,driverB);
  const assignmentB=changed.assignmentId;
  assert.notEqual(assignmentA,assignmentB);

@@ -121,3 +121,11 @@ Only a local image candidate has been verified; no replay results for this image
 User Mac ran replay with cached `public.ecr.aws/supabase/postgres:17.11.0.006` at `30ac77b`. The disposable container disappeared before the target DB became queryable, yielding exit code **1**. Original harness used `docker run --rm`, preventing inspection of its failure. Consequently the snapshot and all eight migrations were **not** run with this image.
 
 Commit `a695995` removes `--rm` from disposable `docker run`, inspects early container exit state, and prints the disposable container's terminal Docker logs before its existing EXIT trap forcibly removes that exact container. No host ports, volume reuse or networks are enabled; none of the existing QA or BizSproutAI containers is targeted. Next run should capture the actual Supabase image initialization error. Do not infer the cause until logs are available.
+
+## December 22 Supabase Postgres image bootstrap dependency — confirmed
+
+User Mac ran the image-matched disposable replay at commit `486064e`. The disposable image `public.ecr.aws/supabase/postgres:17.11.0.006` successfully performed `initdb` and created `rlg_history_qa`, but then `/docker-entrypoint-initdb.d/migrate.sh` failed: `supabase_admin@rlg_history_qa FATAL: role "supabase_admin" does not exist`. Container exit **2**, harness exit **1**, and disposable cleanup completed. **No historical Rider Local Guide SQL was executed**.
+
+Do not patch the historical schema, fabricate a privileged role, or use the existing QA database as a substitute. Commit `74f367f` adds `tests/db/inspect-supabase-image-bootstrap.sh`, a read-only inspection of cached image entrypoint/init-script filenames and relevant role creation references. The next engineering decision depends on confirming the actual supported role bootstrap order in that image. The script starts no database, binds no ports, pulls no image, and touches no existing container.
+
+**Release NO-GO.** Complete snapshot-plus-eight-migration replay still not verified.

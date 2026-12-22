@@ -15,11 +15,10 @@ export default function DriverSurveyPage() {
           </h1>
 
           <p className="mt-5 text-base leading-7 text-slate-300 sm:text-lg">
-            Riders often ask drivers where to eat, where to go, what is open
-            late, or what local services they should use. We are testing Rider
-            Local Guide, a Miami local discovery pilot that helps passengers
-            find curated food, services, attractions, late-night spots, and
-            useful local businesses while they ride.
+            We are inviting Miami-Dade and Broward rideshare drivers to help
+            evaluate a removable passenger-facing QR guide. Passengers can
+            discover local businesses without installing an app. This is an
+            early pilot, not yet a paid program.
           </p>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -53,7 +52,12 @@ export default function DriverSurveyPage() {
             Share Driver Feedback
           </a>
 
-          <p className="mt-4 text-sm leading-6 text-slate-300">\n            This survey is an interest and feedback step, not confirmed enrollment.\n            Any participation or compensation terms will be agreed separately.\n          </p>\n\n          <p className="mt-5 text-xs leading-5 text-slate-500">
+          <p className="mt-4 text-sm leading-6 text-slate-300">
+            This survey is an interest and feedback step, not confirmed enrollment.
+            Any participation or compensation terms will be agreed separately.
+          </p>
+
+          <p className="mt-5 text-xs leading-5 text-slate-500">
             Independent local discovery pilot. Not affiliated with Uber, Lyft,
             or Miami-Dade County.
           </p>

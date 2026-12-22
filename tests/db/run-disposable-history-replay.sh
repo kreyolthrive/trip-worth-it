@@ -19,8 +19,15 @@ fi
 python3 tests/db/audit-migration-integrity.py >/dev/null
 SNAPSHOT="supabase/schema-snapshots/20260819145556_remote_schema.sql"
 test -f "$SNAPSHOT" || { echo "[HISTORY] FAIL baseline snapshot missing"; exit 2; }
-IMAGE="postgres:17"
-docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "[HISTORY] FAIL postgres:17 not cached; refusing image pull"; exit 2; }
+IMAGE="${RLG_HISTORY_IMAGE:-postgres:17}"
+if [[ -z "$IMAGE" || "$IMAGE" == *[[:space:]]* ]]; then
+ echo "[HISTORY] FAIL invalid image reference"; exit 2
+fi
+docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "[HISTORY] FAIL image '$IMAGE' not cached; refusing image pull"; exit 2; }
+echo "[HISTORY] Using locally cached image: $IMAGE"
+if [[ "$IMAGE" == "postgres:17" ]]; then
+ echo "[HISTORY] WARNING plain postgres:17 is known to lack supabase_vault; supply RLG_HISTORY_IMAGE for a compatible image"
+fi
 RUN="rlg-history-$PPID-$$"
 PG="$RUN-db"
 DB="rlg_history_qa"
@@ -34,7 +41,7 @@ trap cleanup EXIT
 echo "[HISTORY] Starting network-disabled disposable PostgreSQL 17, no published ports"
 docker run --rm -d --name "$PG" --network none \
  -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=throwaway-local-only \
- -e "POSTGRES_DB=$DB" "$IMAGE" >/dev/null
+ -e "POSTGRES_DB=$DB" --pull never "$IMAGE" >/dev/null
 ready=0
 for _ in $(seq 1 60); do
  if docker exec "$PG" psql -X -U postgres -d "$DB" -v ON_ERROR_STOP=1 -Atqc 'select current_database()' 2>/dev/null | grep -qx "$DB"; then ready=1; break; fi

@@ -37,3 +37,11 @@ The owner reported a clean `npm run build` at `187ee0b` on December 22: 25/25 te
 New draft `tests/http/run-local-qa-report-access.sh` runs a production-built Next.js server bound to `127.0.0.1`, with temporary synthetic operator credentials. It tests real HTTP anonymous denial (401), wrong-password denial (401), and authorized report rendering with a safe unavailable message when isolated-preview database config is missing. The runner refuses inherited hosted environment variables and local Next.js dotenv files and cleans up the local server. No cloud database is contacted or changed. It is **not yet independently executed on the owner's Mac**.
 
 After fetching this draft branch and running `npm run build`, execute `bash tests/http/run-local-qa-report-access.sh` only from an isolated checkout without `.env*` files. Do **not** treat this as complete hosted SSO/RLS or active passenger QR security acceptance.
+
+## Owner Mac loopback HTTP verification at 9aa38db — PASS
+
+Owner Mac reports `npm run build` passed **100/100 tests across 25 files**, TypeScript/build passed, no lint errors (two known image warnings), and `bash tests/http/run-local-qa-report-access.sh` passed all initial checks: anonymous 401, wrong password 401, authorized report safe unavailable without a preview database, no credentials printed or hosted data contacted. These results are scoped to loopback only.
+
+## Added next unverified HTTP tests
+
+The same loopback runner now checks public `/api/business-intake` with entirely synthetic data, exercising invalid JSON (400), unsupported content type (415), oversized body (413), unsafe URL (400), missing consent (400), and valid submission with no database configured (503 with no contact information echoed). **The extended runner has not yet been executed by owner.** This is not rate limiting, CAPTCHA, duplicate detection, or database persistence verification. Production remains untouched.

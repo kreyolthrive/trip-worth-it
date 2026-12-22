@@ -89,6 +89,14 @@ try{
  assert.equal(intakeRows.length,1,"exactly one synthetic application stored");
  assert.equal(intakeRows[0].status,"new","intake status remains pending");
  assert.equal(intakeRows[0].consent_to_feature,true,"synthetic consent persisted");
+ const notListedYet=await rest("/rlg_businesses?select=id&slug=eq."+business);
+ assert.equal(notListedYet.length,0,"application must not create a directory listing");
+ // Separate server-only manual curation step; this QA script impersonates an operator.
+ await rest("/rlg_businesses",{method:"POST",body:JSON.stringify({
+  id:"44444444-4444-4444-8444-444444444444",
+  slug:business,business_name:intakeRows[0].business_name,
+  category:"care",is_active:true,is_verified:false
+ })});
  const listingRows=await rest("/rlg_businesses?select=id,business_name,slug&slug=eq."+business);
  assert.equal(listingRows.length,1,"expected one separately curated QA directory fixture");
  assert.equal(listingRows[0].business_name,intakeRows[0].business_name,

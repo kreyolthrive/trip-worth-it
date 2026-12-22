@@ -71,3 +71,11 @@ User Mac ran `bash tests/db/rlg-full-history-replay-preflight.sh` at `a26a889`; 
 **Next decision gate:** independently validate the snapshot's provenance, completeness, constraints, RLS, and extension dependencies against a clean disposable Supabase local environment; restore a properly versioned baseline before the first eight migrations in a controlled forward-only replay strategy. Keep old migrations immutable. Do not run `supabase db reset` in the existing worktree; project_id and ports conflict with other active local stacks. The snapshot's presence does not remove the replay blocker.
 
 **Release NO-GO.**
+
+## December 22 corrected preflight verified (Mac)
+
+At `d7b7076`, user reran the read-only preflight. It correctly returned **exit code 3** (blocked), identifying 3 absent base-table migrations, absent `supabase/seed.sql`, and an available historical remote schema snapshot containing the 3 table definitions. This is an **accepted fail-closed result**, not a successful replay.
+
+Repository review of `supabase/schema-snapshots/20260819145556_remote_schema.sql` found eight public base tables, RLS enabled on all eight, and extensions `pg_stat_statements`, `pgcrypto`, `supabase_vault`, `uuid-ossp`. It also contains `GRANT ALL` to browser roles on all eight public tables and postgres default grants for new tables, functions and sequences. The snapshot must **not** be adopted or executed as a migration unmodified.
+
+Read-only snapshot inventory script: `python3 tests/db/audit-remote-schema-baseline.py`. Next replay gate: acquire/validate a safe pre-August historical baseline and a fully isolated Postgres/Supabase fixture (never existing service stacks), preserve chronological application order, test functionality, then draft a reviewed forward migration. No previous migration was changed.

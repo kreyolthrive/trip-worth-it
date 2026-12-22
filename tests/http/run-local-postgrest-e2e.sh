@@ -24,6 +24,17 @@ ENDPOINT="$(docker context inspect --format '{{ .Endpoints.docker.Host }}' 2>/de
 if [[ -n "$ENDPOINT" && "$ENDPOINT" != unix://* ]]; then
  echo "[E2E] Non-local Docker endpoint refused" >&2; exit 2
 fi
+# Prevent Next.js from auto-loading stored .env credentials into isolated QA.
+for dotenv in .env .env.local .env.production .env.production.local; do
+ if [[ -e "$dotenv" ]]; then
+  echo "[E2E] Refusing Next.js dotenv file $dotenv; use isolated checkout" >&2
+  exit 2
+ fi
+done
+if [[ -n "${SUPABASE_URL:-}" || -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
+ echo "[E2E] Refusing inherited Supabase connection credentials" >&2
+ exit 2
+fi
 # Defensive: refuse inherited production credentials or environments.
 if [[ -n "${VERCEL:-}" || "${VERCEL_ENV:-}" || -n "${RLG_PREVIEW_SUPABASE_REF:-}" || -n "${RLG_PRODUCTION_SUPABASE_REF:-}" ]]; then
  echo "[E2E] Refusing inherited hosted environment variables" >&2; exit 2

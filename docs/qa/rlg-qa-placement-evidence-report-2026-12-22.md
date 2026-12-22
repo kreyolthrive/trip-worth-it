@@ -27,3 +27,13 @@ The owner executed `npm run build` from clean detached checkout at `918ee19` on 
 **Accepted**: local build + unit/static regression suite. **Not accepted yet**: authenticated/unauthenticated real HTTP access, hosted preview Supabase linkage, real passenger data or release signoff.
 
 A further draft test file `app/internal/qa-placement-access.test.ts` now tests `proxy.ts`'s `/internal` matcher and fail-closed behavior when operator credentials are missing, wrong, or valid. The new tests have **not yet been run on the owner's Mac**. Expected next count: **100 tests in 25 files**. This is a code-level HTTP-proxy boundary test, **not** a deployed HTTPS endpoint test.
+
+## Owner Mac full build at 187ee0b — accepted
+
+The owner reported a clean `npm run build` at `187ee0b` on December 22: 25/25 test files, 100/100 tests passed, zero ESLint errors (two existing mobile image warnings), TypeScript and Next.js production build succeeded, 18/18 static pages generated. The `/internal/qa-placement-evidence` route is present as dynamic.
+
+## Follow-up real HTTP test — pending execution
+
+New draft `tests/http/run-local-qa-report-access.sh` runs a production-built Next.js server bound to `127.0.0.1`, with temporary synthetic operator credentials. It tests real HTTP anonymous denial (401), wrong-password denial (401), and authorized report rendering with a safe unavailable message when isolated-preview database config is missing. The runner refuses inherited hosted environment variables and local Next.js dotenv files and cleans up the local server. No cloud database is contacted or changed. It is **not yet independently executed on the owner's Mac**.
+
+After fetching this draft branch and running `npm run build`, execute `bash tests/http/run-local-qa-report-access.sh` only from an isolated checkout without `.env*` files. Do **not** treat this as complete hosted SSO/RLS or active passenger QR security acceptance.

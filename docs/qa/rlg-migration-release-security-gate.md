@@ -85,3 +85,11 @@ Read-only snapshot inventory script: `python3 tests/db/audit-remote-schema-basel
 At `d9c8313`, user Mac ran `python3 tests/db/audit-remote-schema-baseline.py` with exit code **0**. SHA-256 `bae1f662086f782e947760f8315d4c338ed03ab95c33599724ef84cee0bde48a`. All eight foundational tables found. Extension dependencies: `pg_stat_statements`, `pgcrypto`, `supabase_vault`, `uuid-ossp`. **16** broad table grants and **6** broad future-object default ACL grants identified. This is structural inventory only, **not** proof of clean database replay or security acceptance.
 
 The candidate snapshot may be used only as historical test input inside a disposable database without host port bindings. It must not be promoted unmodified to the production migration chain; a validated baseline and separate least-privilege remediation remain required.
+
+## December 22 isolated full-history diagnostic replay harness
+
+The accepted snapshot inventory at `d9c8313` confirmed 8 base tables, 4 extension requirements, 16 overly broad browser table grants and 6 unsafe default-grant statements. Commit `08eace8` adds `tests/db/run-disposable-history-replay.sh`, a **diagnostic, not approved migration**, that applies the exact historical remote snapshot then all eight SQL migrations on a throwaway PostgreSQL 17 database with `--network none`, no host port mappings, no volumes and guaranteed cleanup. It deliberately does not modify the snapshot, existing Supabase project config or migrations.
+
+IMPORTANT: bare `postgres:17` may lack `pg_stat_statements`, `supabase_vault`, or other Supabase-managed prerequisites, so failure is an actionable compatibility result, NOT proof that the migration SQL is intrinsically invalid. No real Supabase migration tracking or production-parity Auth is provided by this script. If it fails, capture the first failing SQL statement and resolve the prerequisites in a fully isolated Supabase-compatible image/stack before accepting the replay. Do not bypass or delete security/extension statements just to make it pass.
+
+Full-history replay, independent security review, and the forward hardening migration remain **NOT VERIFIED**. NO-GO remains.

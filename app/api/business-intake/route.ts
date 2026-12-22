@@ -144,6 +144,13 @@ export async function POST(request: Request) {
 
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  // Disposable local PostgREST parity with the existing QR HTTP QA runner.
+  // Never accept remote URLs, Vercel, or a different local test key.
+  const localQa = process.env.RLG_LOCAL_POSTGREST_QA === "I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA" &&
+    !process.env.VERCEL && !process.env.VERCEL_ENV &&
+    !!supabaseUrl && /^http:\/\/127\.0\.0\.1:[0-9]{2,5}\/?$/.test(supabaseUrl) &&
+    !!serviceRoleKey && process.env.RLG_LOCAL_POSTGREST_KEY === serviceRoleKey &&
+    serviceRoleKey.length >= 32;
 
   if (!supabaseUrl || !serviceRoleKey) {
     return NextResponse.json(
@@ -174,7 +181,7 @@ export async function POST(request: Request) {
   };
 
   try {
-    const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/business_intake_leads`, {
+    const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}${localQa ? "" : "/rest/v1"}/business_intake_leads`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

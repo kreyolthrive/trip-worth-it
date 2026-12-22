@@ -79,3 +79,9 @@ At `d7b7076`, user reran the read-only preflight. It correctly returned **exit c
 Repository review of `supabase/schema-snapshots/20260819145556_remote_schema.sql` found eight public base tables, RLS enabled on all eight, and extensions `pg_stat_statements`, `pgcrypto`, `supabase_vault`, `uuid-ossp`. It also contains `GRANT ALL` to browser roles on all eight public tables and postgres default grants for new tables, functions and sequences. The snapshot must **not** be adopted or executed as a migration unmodified.
 
 Read-only snapshot inventory script: `python3 tests/db/audit-remote-schema-baseline.py`. Next replay gate: acquire/validate a safe pre-August historical baseline and a fully isolated Postgres/Supabase fixture (never existing service stacks), preserve chronological application order, test functionality, then draft a reviewed forward migration. No previous migration was changed.
+
+## December 22 historical snapshot inventory — PASS (structural only)
+
+At `d9c8313`, user Mac ran `python3 tests/db/audit-remote-schema-baseline.py` with exit code **0**. SHA-256 `bae1f662086f782e947760f8315d4c338ed03ab95c33599724ef84cee0bde48a`. All eight foundational tables found. Extension dependencies: `pg_stat_statements`, `pgcrypto`, `supabase_vault`, `uuid-ossp`. **16** broad table grants and **6** broad future-object default ACL grants identified. This is structural inventory only, **not** proof of clean database replay or security acceptance.
+
+The candidate snapshot may be used only as historical test input inside a disposable database without host port bindings. It must not be promoted unmodified to the production migration chain; a validated baseline and separate least-privilege remediation remain required.

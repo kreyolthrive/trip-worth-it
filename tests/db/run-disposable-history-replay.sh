@@ -37,10 +37,11 @@ docker run --rm -d --name "$PG" --network none \
  -e "POSTGRES_DB=$DB" "$IMAGE" >/dev/null
 ready=0
 for _ in $(seq 1 60); do
- if docker exec "$PG" pg_isready -U postgres -d "$DB" >/dev/null 2>&1; then ready=1; break; fi
+ if docker exec "$PG" psql -X -U postgres -d "$DB" -v ON_ERROR_STOP=1 -Atqc 'select current_database()' 2>/dev/null | grep -qx "$DB"; then ready=1; break; fi
  sleep 1
 done
-if [[ "$ready" != 1 ]]; then echo "[HISTORY] FAIL container not ready"; exit 1; fi
+if [[ "$ready" != 1 ]]; then echo "[HISTORY] FAIL target database never became queryable"; docker logs "$PG" 2>&1 | tail -n 35; exit 1; fi
+echo "[HISTORY] PASS target database accepts queries"
 apply() {
  echo "[HISTORY] Applying exact $1"
  if ! docker exec -i "$PG" psql -X -U postgres -d "$DB" -v ON_ERROR_STOP=1 \

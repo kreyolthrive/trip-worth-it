@@ -36,7 +36,8 @@ describe("approved-business lead gate", () => {
     }));
     expect(response.status).toBe(404);
     const calls = vi.mocked(fetch).mock.calls;
-    const business = new URL(String(calls.find(([url]) => String(url).includes("/rlg_businesses"))?.[0]));
+    const business = new URL(String(calls.find(([url]) => String(url).includes("/rlg_public_verified_businesses"))?.[0]));
+    expect(business.pathname).toBe("/rest/v1/rlg_public_verified_businesses");
     expect(calls.every(([url]) => !String(url).includes("/rpc/"))).toBe(true);
   });
 });

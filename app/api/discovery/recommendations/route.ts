@@ -82,7 +82,7 @@ async function fetchBusinessesFromSupabase() {
   assertSupabaseConfig();
 
   const response = await fetch(
-    `${supabaseUrl}/rest/v1/rlg_businesses?select=id,slug,business_name,category,description,address,phone,website,latitude,longitude,rating,localness_score,quality_score,participation_tier,is_verified,is_active,rlg_business_verification_evidence!inner()&is_active=eq.true&rlg_business_verification_evidence.status=eq.approved`,
+    `${supabaseUrl}/rest/v1/rlg_public_verified_businesses?select=id,slug,business_name,category,description,address,phone,website,latitude,longitude,rating,localness_score,quality_score,participation_tier,is_verified,is_active`,
     {
       headers: getSupabaseHeaders(),
       cache: "no-store",

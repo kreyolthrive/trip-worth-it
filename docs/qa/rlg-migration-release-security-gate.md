@@ -58,3 +58,16 @@ The next release patch must be a **forward migration** created using `supabase m
 A read-only script `tests/db/rlg-full-history-replay-preflight.sh` inventories local Docker availability, migration names/checksums, referenced base-table creation candidates, and seed presence. This is **not** a schema replay and should not be marked as one.
 
 **No changes** to the active QA or BizSproutAI containers, hosted Supabase, data, payments or Vercel. Remain **NO-GO**.
+
+## December 22 full replay preflight: FAIL-CLOSED required
+
+User Mac ran `bash tests/db/rlg-full-history-replay-preflight.sh` at `a26a889`; process returned **0**, but reported **missing prerequisites**:
+- `public.drivers`, `public.rlg_businesses`, `public.business_actions` are not created by any of the eight tracked migrations.
+- `supabase/seed.sql` referenced by `supabase/config.toml` is absent.
+- Supabase CLI v2.122.0, Docker local healthy and worktree clean.
+
+**Correction:** exit code 0 was a **preflight implementation bug**, not evidence that the migrations are replayable. The script now exits **3** when any prerequisite is missing. The baseline definitions were located in `supabase/schema-snapshots/20260819145556_remote_schema.sql` (historical remote snapshot). It contains all three foundational tables, but is **not part of the migration chain** and includes historical extension/schema dependencies. Treat it as an unvalidated *baseline candidate*, not an approved migration.
+
+**Next decision gate:** independently validate the snapshot's provenance, completeness, constraints, RLS, and extension dependencies against a clean disposable Supabase local environment; restore a properly versioned baseline before the first eight migrations in a controlled forward-only replay strategy. Keep old migrations immutable. Do not run `supabase db reset` in the existing worktree; project_id and ports conflict with other active local stacks. The snapshot's presence does not remove the replay blocker.
+
+**Release NO-GO.**

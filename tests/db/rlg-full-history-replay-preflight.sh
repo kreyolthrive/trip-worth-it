@@ -24,15 +24,23 @@ python3 tests/db/audit-migration-integrity.py
 echo "[REPLAY] Active containers: names/ports only"
 docker ps --format 'table {{.Names}}\t{{.Ports}}'
 echo "[REPLAY] Shared source baseline requirements:"
+blocked=0
 for table in drivers rlg_businesses business_actions; do
   files="$(grep -liE "create[[:space:]]+table([[:space:]]+if[[:space:]]+not[[:space:]]+exists)?[[:space:]]+(public\\.)?\"?$table\"?([[:space:]]|\\()" supabase/migrations/*.sql 2>/dev/null || true)"
   if [[ -z "$files" ]]; then
-    echo "[REPLAY] BASELINE MISSING FROM MIGRATIONS: public.$table"
+    echo "[REPLAY] BLOCKED: baseline table creation missing from migrations: public.$table"
+    blocked=1
   else
     echo "[REPLAY] Creation candidate for public.$table: $files"
   fi
 done
 if [[ ! -f supabase/seed.sql ]]; then
-  echo "[REPLAY] Supabase config references seed.sql but it is absent; isolated full Supabase reset needs seed disabled or an approved seed."
+  echo "[REPLAY] BLOCKED: supabase/seed.sql referenced by config but absent; isolated reset needs seed disabled or reviewed seed."
+  blocked=1
 fi
 echo "[REPLAY] This command did not create, reset, or modify any database."
+if [[ "$blocked" -ne 0 ]]; then
+  echo "[REPLAY] FAIL-CLOSED: full-history replay prerequisites are not satisfied"
+  exit 3
+fi
+echo "[REPLAY] PASS: preliminary file prerequisites found (full replay NOT run)"

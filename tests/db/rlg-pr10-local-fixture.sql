@@ -68,7 +68,7 @@ alter table public.rlg_businesses enable row level security;
 -- PostgreSQL requires UPDATE privilege to acquire this row lock.
 -- Grant only in this throwaway fixture; never grant this to anon/authenticated.
 grant select, update on public.drivers to service_role;
-grant select on public.rlg_businesses to service_role;
+grant select, insert on public.rlg_businesses to service_role;
 create or replace function public.rlg_guard_driver_reward_update()
 returns trigger language plpgsql as $body$ begin return new;end $body$;
 create or replace function public.rlg_guard_monetization_event_update()

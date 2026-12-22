@@ -1,0 +1,75 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const good = {
+  businessName: "QA Bakery",
+  ownerName: "Example Owner",
+  email: "owner@example.test",
+  category: "Food & Restaurants",
+  description: "An independent bakery.",
+  preferredCta: "Visit Website",
+  consent: true,
+};
+
+function post(payload: unknown, headers: Record<string, string> = {}) {
+  return new Request("https://qa.example/api/business-intake", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify(payload),
+  });
+}
+
+describe("public business pilot intake safety", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubEnv("SUPABASE_URL", "https://qa.example/");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "local-test-key");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 201 }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("rejects oversized JSON before any database write", async () => {
+    const { POST } = await import("./route");
+    const response = await POST(post({ ...good, notes: "x".repeat(20_000) }));
+    expect(response.status).toBe(413);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed or oversized fields before storage", async () => {
+    const { POST } = await import("./route");
+    const response = await POST(post({ ...good, businessName: "x".repeat(141) }));
+    expect(response.status).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-HTTP logo links", async () => {
+    const { POST } = await import("./route");
+    const response = await POST(post({ ...good, logoOrImageUrl: "javascript:alert(1)" }));
+    expect(response.status).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("returns acknowledgement without disclosing stored owner details", async () => {
+    const { POST } = await import("./route");
+    const response = await POST(post(good));
+    expect(response.status).toBe(202);
+    const result = await response.json();
+    expect(result).toEqual({ ok: true, status: "received_for_review" });
+    expect(JSON.stringify(result)).not.toContain(good.email);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, options] = vi.mocked(fetch).mock.calls[0];
+    expect(String(url)).toBe("https://qa.example/rest/v1/business_intake_leads");
+    expect((options as RequestInit).headers).toMatchObject({ Prefer: "return=minimal" });
+  });
+
+  it("fails closed on unavailable storage", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("private test failure")));
+    const { POST } = await import("./route");
+    const response = await POST(post(good));
+    expect(response.status).toBe(503);
+    expect(JSON.stringify(await response.json())).not.toContain("private test failure");
+  });
+});

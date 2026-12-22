@@ -11,7 +11,10 @@ export async function getCurrentlyApprovedPilotSlugs(): Promise<ReadonlySet<stri
   if (!url || !key) return new Set();
   try {
     const response = await fetch(
-      url + "/rest/v1/rlg_public_verified_businesses?select=slug",
+      url + (process.env.RLG_LOCAL_POSTGREST_QA === "I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA"
+        && !process.env.VERCEL && !process.env.VERCEL_ENV
+        && /^http:\/\/127\.0\.0\.1:[0-9]{2,5}$/.test(url)
+          ? "" : "/rest/v1") + "/rlg_public_verified_businesses?select=slug",
       {
         headers: { apikey: key, Authorization: "Bearer " + key },
         cache: "no-store",

@@ -136,6 +136,7 @@ export default async function PilotMetricsPage() {
             Business Pilot Page
           </a>
           <a href="/internal/referral-proof" className="inline-flex rounded-full border border-slate-200 bg-white px-5 py-2.5 text-sm font-black text-slate-800 shadow-sm hover:border-cyan-300">Signed Outbound Evidence</a>
+          <a href="/internal/qa-placement-evidence" className="inline-flex rounded-full border border-slate-200 bg-white px-5 py-2.5 text-sm font-black text-slate-800 shadow-sm hover:border-cyan-300">QA Placement Evidence</a>
         </div>
 
         {error ? (

@@ -8,7 +8,7 @@ describe("approved-business resolution for actions", () => {
     vi.stubEnv("RLG_ENVIRONMENT", "pilot");
     vi.stubEnv("VERCEL_ENV", "preview");
     vi.stubGlobal("fetch", vi.fn().mockImplementation(async (input: string) => {
-      if (String(input).includes("/rest/v1/rlg_businesses")) {
+      if (String(input).includes("/rest/v1/rlg_public_verified_businesses")) {
         return {ok:true,json:async()=>[]};
       }
       if (String(input).includes("/rest/v1/rpc/rlg_record_business_action_with_referral")) {
@@ -29,9 +29,6 @@ describe("approved-business resolution for actions", () => {
     expect(response.status).toBe(404);
     const calls = vi.mocked(fetch).mock.calls;
     const businessRequest = new URL(String(calls[0][0]));
-    expect(businessRequest.searchParams.get("is_active")).toBe("eq.true");
-    expect(businessRequest.searchParams.get("select")).toContain("rlg_business_verification_evidence!inner()");
-    expect(businessRequest.searchParams.get("rlg_business_verification_evidence.status")).toBe("eq.approved");
     expect(calls.some(([url]) => String(url).includes("/rpc/rlg_record_business_action_with_referral"))).toBe(false);
   });
 });

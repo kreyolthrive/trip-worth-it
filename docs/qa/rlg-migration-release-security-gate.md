@@ -1,0 +1,47 @@
+# Rider Local Guide — database migration and independent release security gate
+
+**Status:** draft-only, no production or hosted operations authorized. QA evidence through 2026-12-21 is preserved in `docs/qa/rlg-qr-http-baseline-2026-12-21.md`.
+
+## Gate A: inventory all historical migrations
+
+On the dedicated Mac QA checkout:
+
+```bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin fix/rlg-approved-evidence-gate-dec20
+git switch --detach FETCH_HEAD
+python3 tests/db/audit-migration-integrity.py
+```
+
+Inventory is **read-only** and prints every tracked migration's SHA-256 and flags for human review. PASS means only naming, ordering and file tracking meet the preflight checks; it **does not** mean SQL replay passed.
+
+## Gate B: isolated database privilege and trigger inspection
+
+The following command reads only the **explicitly named** Rider Local Guide local QA database; it must not be redirected to a remote or shared instance.
+
+```bash
+docker exec -i supabase_db_rlg-pr10-isolated-qa-20261219 \
+  psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 \
+  < tests/db/rlg-release-security-inspection.sql
+```
+
+Before running it, confirm the container is still on `rlg-pr10-loopback` and bound to `127.0.0.1:55422`. Inspect results for unprotected public tables, surprising `anon`/`authenticated` grants, definer views, callable security-definer functions, and a trigger wired to the **actual** latest-review merchant gate. Findings require separate reviewed patches; this script changes nothing.
+
+## Gate C: full-history replay (NOT YET PERFORMED)
+
+Use a brand-new disposable **Supabase local stack**, with a unique workdir/project ID, and the real historical migrations — not `tests/db/rlg-pr10-local-fixture.sql`. Confirm CLI support with `supabase --version`, `supabase db --help` and `supabase migration --help` before selecting a replay command. Check image availability, extensions, prerequisite roles and secrets. Never run `supabase db reset` against the existing `rlg-pr10-isolated-qa-20261219` workdir or any linked/remote project.
+
+The next release patch must be a **forward migration** created using `supabase migration new`, with its generated filename committed after validation. The current `docs/qa/rlg-publication-latest-review-local-patch.sql` is test-only; old applied migration files must remain unchanged. Once a full-history replay succeeds, replay the forward migration and verify: latest-approval / revoked / reapproved, trigger rejection, RLS, role grants and idempotence.
+
+## Required release sign-off
+
+- All tracked migration names/hashes reviewed, no duplicate timestamps or drift.
+- Full-history replay succeeds from a clean isolated database and persists no test data.
+- Forward migration applies once cleanly; fresh database and already-migrated database behavior agree.
+- All public schema tables have deliberate grants and enabled RLS where appropriate; all privileged functions, views and triggers reviewed.
+- Service-role keys remain server-only; QA and production references cannot be confused.
+- Complete auth, hosted RLS, SSO/HTTPS and real-mobile tests are independently documented before production.
+- GitHub Actions billing restriction resolved and CI green; independent security reviewer explicitly approves.
+
+**Current decision:** NO-GO. The previously passed synthetic QR and passenger HTTP journeys remain valid, scoped baselines, not full release approval.

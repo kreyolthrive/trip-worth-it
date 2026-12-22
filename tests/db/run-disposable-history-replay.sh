@@ -39,15 +39,27 @@ cleanup() {
 }
 trap cleanup EXIT
 echo "[HISTORY] Starting network-disabled disposable PostgreSQL 17, no published ports"
-docker run --rm -d --name "$PG" --network none \
+docker run -d --name "$PG" --network none \
  -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=throwaway-local-only \
  -e "POSTGRES_DB=$DB" --pull never "$IMAGE" >/dev/null
 ready=0
 for _ in $(seq 1 60); do
+ state="$(docker inspect --format '{{.State.Status}}' "$PG" 2>/dev/null || true)"
+ if [[ "$state" == "exited" || "$state" == "dead" || "$state" == "" ]]; then
+  echo "[HISTORY] BLOCKED: disposable image process exited before database readiness (state=$state)" >&2
+  docker inspect --format '[HISTORY] container exit={{.State.ExitCode}} error={{.State.Error}}' "$PG" >&2 || true
+  docker logs "$PG" 2>&1 | tail -n 50 >&2 || true
+  exit 1
+ fi
  if docker exec "$PG" psql -X -U postgres -d "$DB" -v ON_ERROR_STOP=1 -Atqc 'select current_database()' 2>/dev/null | grep -qx "$DB"; then ready=1; break; fi
  sleep 1
 done
-if [[ "$ready" != 1 ]]; then echo "[HISTORY] FAIL target database never became queryable"; docker logs "$PG" 2>&1 | tail -n 35; exit 1; fi
+if [[ "$ready" != 1 ]]; then
+ echo "[HISTORY] FAIL target database never became queryable" >&2
+ docker inspect --format '[HISTORY] container state={{.State.Status}} exit={{.State.ExitCode}} error={{.State.Error}}' "$PG" >&2 || true
+ docker logs "$PG" 2>&1 | tail -n 50 >&2 || true
+ exit 1
+fi
 echo "[HISTORY] PASS target database accepts queries"
 apply() {
  echo "[HISTORY] Applying exact $1"

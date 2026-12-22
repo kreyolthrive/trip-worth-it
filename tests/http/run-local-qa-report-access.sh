@@ -8,6 +8,15 @@ cd "$ROOT"
 command -v node >/dev/null || { echo "[QA] Node.js is required" >&2; exit 2; }
 test -f .next/BUILD_ID || { echo "[QA] Run npm run build first" >&2; exit 2; }
 
+# Next.js automatically loads local .env files even if the shell is clean.
+# Refuse any dotenv file so this smoke test cannot access hosted credentials.
+for dotenv in .env .env.local .env.production .env.production.local; do
+  if [[ -e "$dotenv" ]]; then
+    echo "[QA] Refusing local Next.js dotenv file: $dotenv (run from an isolated QA checkout)" >&2
+    exit 2
+  fi
+done
+
 # Refuse inherited environments and hosted Supabase config.
 if [[ -n "${VERCEL:-}" || -n "${VERCEL_ENV:-}" || -n "${SUPABASE_URL:-}" || -n "${SUPABASE_SERVICE_ROLE_KEY:-}" || -n "${RLG_PREVIEW_SUPABASE_REF:-}" || -n "${RLG_PRODUCTION_SUPABASE_REF:-}" ]]; then
   echo "[QA] Refusing inherited hosted environment configuration" >&2

@@ -34,3 +34,19 @@ Do not repeat the passing local positive-path test without a code change impacti
 ## December 21 later build gate (user Mac)
 
 At `6c580bd`, user ran `npm run build`: **19/19** test files, **83/83** tests passed, ESLint **0 errors / 3 warnings**, TypeScript and Next.js 16.5.3 build passed; **19/19** static pages generated. This confirms the passenger approval-label changes built cleanly, but **not** yet the subsequently authored real-HTTP passenger approval/revocation/reinstatement assertions. Those tests are next and must run after rebuilding the newer source.
+
+## December 21 passenger publication HTTP acceptance — PASSED
+
+**User Mac branch HEAD:** `5fdaf61`; **run:** `npm run build` then `bash tests/http/run-local-postgrest-e2e.sh`; **exit code:** `0`. Cleanup: `docker ps -a --filter "name=rlg-e2e-"` showed zero remaining disposable containers.
+
+- 19/19 Vitest files, **83/83 tests passed**. ESLint 0 errors, 3 previously identified warnings; TypeScript and Next.js 16.5.3 build completed, including 19/19 static pages.
+- Disposable PostgreSQL 17 + PostgREST + Next.js started and replayed the minimal fixture, two placement migrations and the local latest-review patch.
+- Real HTTP `/miami?view=all` returned 200: approved merchant label visible; independent public discovery still available.
+- After a newer `rejected` review, passenger directory returned 200 without approved-merchant claim; a fresh business-action event was rejected by the authoritative database trigger.
+- After a newer `approved` review, passenger directory returned 200 with approved-merchant claim restored.
+- Prior QR positive-path, forged-driver, replay/deduplication, reassignment, placement revocation and ledger preservation assertions also all passed.
+- No hosted changes, production deployment, payments, driver payouts or real passenger/partner approvals occurred.
+
+**Acceptance:** synthetic local passenger publication/revocation/reinstatement HTTP integration **PASS**, now locked alongside QR attribution baseline. Do not rerun without a related code change or specific regression reason.
+
+**Still NO-GO:** complete historical migration replay, real hosted authorization/RLS/SSO/HTTPS, independently approved forward migration, independent security review, GitHub Actions billing restriction.

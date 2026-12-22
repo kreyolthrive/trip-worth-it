@@ -51,3 +51,18 @@ The user ran `tests/db/rlg-privilege-revocation-rollback-qa.sql` against the iso
 **Acceptance scope:** the proposed revocation successfully removes effective non-RLS privileges within a transaction and restores original grants on rollback. **The existing database is still vulnerable to those broad grants until a separately reviewed migration is applied.** Future-object default grants remain uncorrected. No full migration replay, production/hosted modification, or independent release approval is established.
 
 **Next gate:** identify precise privilege owners and the SQL permissions needed to modify their default ACLs, then author and validate a forward migration in a disposable full-history database. Preserve service-role server-side functionality.
+
+## December 22 ownership/provenance audit — PASSED (Mac transcript)
+
+User checked `supabase_db_rlg-pr10-isolated-qa-20261219` on network `rlg-pr10-loopback`, then ran `tests/db/rlg-default-acl-ownership-readonly.sql` with **exit code 0**. PostgreSQL version 17.11, database/session user `postgres`.
+
+All **27 public tables** are owned by `postgres`. Exactly **17** of these tables have explicit `anon` and `authenticated` grants that include non-RLS privileges. These grants are stored on existing table ACLs; they are not merely inferred from role inheritance. Other tables have service/postgres-only ACLs.
+
+Both `postgres` and `supabase_admin` have distinct public-schema default ACLs granting broad table rights to `anon` and `authenticated`, plus sequence privileges and function execution. `postgres` is a member of its own role, but the audit returned `current_user_is_member=false` for `supabase_admin`. **Do not assume postgres can alter supabase_admin's default privileges**, or blanket-modify Supabase-managed defaults without checking supported operational migration roles. The output is a local QA installation snapshot, not a hosted database privilege proof.
+
+### Remediation sequencing
+
+- Test transaction-only removal of `TRUNCATE`, `REFERENCES`, `TRIGGER` on current public tables, and **postgres-owned future tables**, including a disposable creation probe; ROLLBACK all changes.
+- Treat `supabase_admin` defaults as a separately owned control requiring a specific supported role/authority and review. A first forward migration may not fully close the future-object exposure until this is addressed.
+- Audit `SELECT`/`INSERT`/`UPDATE`/`DELETE`, sequence default ACLs and function EXECUTE as separate least-privilege gates. Existing no-RLS-policy state is fail-closed for row DML but **does not** mitigate TRUNCATE.
+- Only after full-history replay and a verified upgrade path, generate a real forward migration with the Supabase CLI. Do not alter prior applied migration files or hosted services without approval.

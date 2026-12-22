@@ -174,7 +174,7 @@ export async function POST(request: Request) {
   };
 
   try {
-    const response = await fetch(`${supabaseUrl.replace(/\\/$/, "")}/rest/v1/business_intake_leads`, {
+    const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/rest/v1/business_intake_leads`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

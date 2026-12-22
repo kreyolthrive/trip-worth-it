@@ -336,26 +336,6 @@ function isExternalHref(href: string) {
   return href.startsWith("http://") || href.startsWith("https://");
 }
 
-function getBusinessActionType(href: string, cta: string) {
-  const lowerHref = href.toLowerCase();
-  const lowerCta = cta.toLowerCase();
-
-  if (lowerHref.startsWith("tel:")) return "call_click";
-
-  if (lowerHref.includes("maps.google") || lowerCta.includes("direction")) {
-    return "directions_click";
-  }
-
-  if (lowerHref.startsWith("http://") || lowerHref.startsWith("https://")) {
-    return "website_click";
-  }
-
-  if (lowerCta.includes("offer")) return "offer_click";
-  if (lowerCta.includes("save")) return "save_click";
-
-  return "business_click";
-}
-
 function TrackingLink({
   href,
   children,

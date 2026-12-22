@@ -114,6 +114,29 @@ try{
  }
  rows=await events();validateEventSet(rows,placementId,assignmentA,1,1);
  console.log("[QA HTTP] PASS verified outbound click persisted and deduplicated");
+ // Revoke merchant approval while the driver placement and cookie remain valid.
+ // A subsequent passenger redirect may remain navigable in this draft,
+ // but no new QR-attributed business event may be stored.
+ const evidenceBase="/rlg_business_verification_evidence";
+ await rest(evidenceBase,{method:"POST",body:JSON.stringify({
+  business_id:"44444444-4444-4444-8444-444444444444",
+  source_type:"other",source_reference:"LOCAL-HTTP-REVOKE",
+  evidence_summary:"Synthetic approval withdrawal",reviewed_by:"qa-test",
+  reviewed_at:new Date(Date.now()+1000).toISOString(),status:"rejected"
+ })});
+ const revokedRows=await rest("/rlg_public_verified_businesses?select=id&slug=eq."+business);
+ assert.equal(revokedRows.length,0,"revoked business must disappear from service publication view");
+ const revokedMerchantClick=await browser("/go/"+business,cookie);
+ assert([307,404].includes(revokedMerchantClick.status),"revoked business navigation is gated or unattributed");
+ rows=await events();validateEventSet(rows,placementId,assignmentA,1,1);
+ console.log("[QA HTTP] PASS revoked merchant cannot create a second credited click");
+ await rest(evidenceBase,{method:"POST",body:JSON.stringify({
+  business_id:"44444444-4444-4444-8444-444444444444",
+  source_type:"other",source_reference:"LOCAL-HTTP-REAPPROVE",
+  evidence_summary:"Synthetic reinstatement",reviewed_by:"qa-test",
+  reviewed_at:new Date(Date.now()+2000).toISOString(),status:"approved"
+ })});
+
 
  const changed=await rpc("replace",placementId,driverB);
  const assignmentB=changed.assignmentId;
@@ -123,6 +146,15 @@ try{
  rows=await events();validateEventSet(rows,placementId,assignmentA,1,1);
  console.log("[QA HTTP] PASS stale driver proof created no post-reassignment event");
 
+ // Wait only for the database-issued replacement start instant to become
+ // effective on the Next.js clock. Never relax production time-window checks.
+ const replacementRows=await rest("/rlg_vehicle_assignments?select=valid_from&id=eq."+assignmentB);
+ assert.equal(replacementRows.length,1,"replacement assignment must be visible");
+ const effectiveAt=Date.parse(replacementRows[0].valid_from);
+ assert(Number.isFinite(effectiveAt),"replacement start must be a valid timestamp");
+ const timeUntilEffective=effectiveAt-Date.now();
+ assert(timeUntilEffective<5000,"database and Next clock skew exceeds safe QA wait");
+ if(timeUntilEffective>0) await new Promise(resolve=>setTimeout(resolve,timeUntilEffective+25));
  const nextScan=await browser("/p/"+token);
  status(nextScan,303,"QR resolves to current assignment");
  const cookieB=signedCookie(nextScan);

@@ -52,6 +52,7 @@ create table public.business_intake_leads (
  logo_or_image_url text, notes text,
  consent_to_feature boolean not null default false,
  source text not null, reviewed_business_id uuid references public.rlg_businesses(id),
+ reviewed_by text, review_reason text,
  status text not null default 'new'
    check (status in ('new', 'reviewed', 'rejected')),
  created_at timestamptz not null default now()
@@ -59,7 +60,56 @@ create table public.business_intake_leads (
 alter table public.business_intake_leads enable row level security;
 revoke all on public.business_intake_leads from public, anon, authenticated;
 grant select, insert on public.business_intake_leads to service_role;
-grant update (status, reviewed_business_id) on public.business_intake_leads to service_role;
+grant update (status, reviewed_business_id, reviewed_by, review_reason)
+ on public.business_intake_leads to service_role;
+
+-- Atomic, append-only QA reviewer decisions. No real operator identity is
+-- authenticated here: reviewed_by is a test actor label and not SSO proof.
+create table public.rlg_business_intake_review_audit (
+ id uuid primary key default gen_random_uuid(),
+ application_id uuid not null references public.business_intake_leads(id),
+ old_status text not null,
+ new_status text not null,
+ reviewed_business_id uuid references public.rlg_businesses(id),
+ reviewed_by text not null,
+ review_reason text not null,
+ created_at timestamptz not null default clock_timestamp()
+);
+alter table public.rlg_business_intake_review_audit enable row level security;
+revoke all on public.rlg_business_intake_review_audit from PUBLIC, anon, authenticated;
+grant select, insert on public.rlg_business_intake_review_audit to service_role;
+
+create or replace function public.rlg_audit_business_intake_review()
+returns trigger language plpgsql security invoker
+set search_path = public, pg_temp as $review$
+begin
+ if new.status is not distinct from old.status
+    and new.reviewed_business_id is not distinct from old.reviewed_business_id then
+   return new;
+ end if;
+ if old.status <> 'new' or new.status not in ('reviewed', 'rejected')
+    or length(trim(coalesce(new.reviewed_by, ''))) < 3
+    or length(trim(coalesce(new.review_reason, ''))) < 8
+    or length(new.review_reason) > 500
+    or (new.status = 'reviewed' and new.reviewed_business_id is null)
+    or (new.status = 'rejected' and new.reviewed_business_id is not null) then
+   raise exception 'Invalid QA business review transition';
+ end if;
+ insert into public.rlg_business_intake_review_audit(
+    application_id, old_status, new_status, reviewed_business_id,
+    reviewed_by, review_reason)
+ values (new.id, old.status, new.status, new.reviewed_business_id,
+    new.reviewed_by, new.review_reason);
+ return new;
+end;
+$review$;
+revoke all on function public.rlg_audit_business_intake_review()
+ from PUBLIC, anon, authenticated;
+grant execute on function public.rlg_audit_business_intake_review() to service_role;
+create trigger rlg_business_intake_review_audit_trigger
+before update on public.business_intake_leads
+for each row execute function public.rlg_audit_business_intake_review();
+
 
 alter table public.drivers enable row level security;
 alter table public.rlg_businesses enable row level security;

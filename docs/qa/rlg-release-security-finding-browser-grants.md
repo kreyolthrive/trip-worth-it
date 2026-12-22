@@ -43,3 +43,11 @@ Default privileges for objects created by `postgres` and `supabase_admin` in sch
 3. Re-run effective privileges and the full database history on an isolated database, and verify that production clients have no unexpected dependency on the removed grants. Do not apply broad revocations to hosted Supabase or existing services without review and approval.
 
 **Release decision: NO-GO.**
+
+## December 22 privilege rollback simulation — PASSED (Mac evidence)
+
+The user ran `tests/db/rlg-privilege-revocation-rollback-qa.sql` against the isolated Rider Local Guide database at branch commit `5ee9d48`. The transcript reported `BEGIN`, `DO`, `NOTICE: PASS: simulated revocation blocks TRUNCATE, REFERENCES and TRIGGER on existing public tables`, `DO`, `ROLLBACK` and **exit code 0**.
+
+**Acceptance scope:** the proposed revocation successfully removes effective non-RLS privileges within a transaction and restores original grants on rollback. **The existing database is still vulnerable to those broad grants until a separately reviewed migration is applied.** Future-object default grants remain uncorrected. No full migration replay, production/hosted modification, or independent release approval is established.
+
+**Next gate:** identify precise privilege owners and the SQL permissions needed to modify their default ACLs, then author and validate a forward migration in a disposable full-history database. Preserve service-role server-side functionality.

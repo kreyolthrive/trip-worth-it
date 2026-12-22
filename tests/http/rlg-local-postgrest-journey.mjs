@@ -74,7 +74,7 @@ try{
  const submitted=await fetch(app+"/api/business-intake",{
   method:"POST",headers:{"Content-Type":"application/json"},
   body:JSON.stringify({
-   businessName:"The Compere Touch",
+   businessName:"QA synthetic listing",
    ownerName:"Local QA Reviewer",email:"synthetic-only@example.test",
    category:"Care & Recovery",description:"Disposable QA application only.",
    website:"https://example.test/qa",addressOrServiceArea:"Miami-Dade",
@@ -85,7 +85,7 @@ try{
  const acknowledgement=await submitted.json();
  assert.deepEqual(acknowledgement,{ok:true,status:"received_for_review"},
    "intake must not return applicant contact details or promise approval");
- const intakeRows=await rest("/business_intake_leads?select=id,business_name,status,consent_to_feature&business_name=eq.The%20Compere%20Touch");
+ const intakeRows=await rest("/business_intake_leads?select=id,business_name,status,consent_to_feature&business_name=eq.QA%20synthetic%20listing");
  assert.equal(intakeRows.length,1,"exactly one synthetic application stored");
  assert.equal(intakeRows[0].status,"new","intake status remains pending");
  assert.equal(intakeRows[0].consent_to_feature,true,"synthetic consent persisted");

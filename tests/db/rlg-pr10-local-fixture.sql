@@ -51,13 +51,15 @@ create table public.business_intake_leads (
  address_or_service_area text, offer text, preferred_cta text not null,
  logo_or_image_url text, notes text,
  consent_to_feature boolean not null default false,
- source text not null, status text not null default 'new'
+ source text not null, reviewed_business_id uuid references public.rlg_businesses(id),
+ status text not null default 'new'
    check (status in ('new', 'reviewed', 'rejected')),
  created_at timestamptz not null default now()
 );
 alter table public.business_intake_leads enable row level security;
 revoke all on public.business_intake_leads from public, anon, authenticated;
 grant select, insert on public.business_intake_leads to service_role;
+grant update (status, reviewed_business_id) on public.business_intake_leads to service_role;
 
 alter table public.drivers enable row level security;
 alter table public.rlg_businesses enable row level security;

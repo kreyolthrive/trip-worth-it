@@ -14,6 +14,15 @@ describe("isolated application-to-publication acceptance contract", () => {
     expect(journey).toContain('application does not authorize publication');
   });
 
+  it("waits for database-issued first assignment validity without bypassing guards", () => {
+    const issued = journey.indexOf('const initialEffectiveAt=Date.parse(assignmentRows[0].valid_from)');
+    const scan = journey.indexOf('const scan=await browser("/p/"+token)');
+    expect(issued).toBeGreaterThan(0);
+    expect(scan).toBeGreaterThan(issued);
+    expect(journey).toContain('assert(initialWait < 5000');
+    expect(journey).toContain('setTimeout(resolve,initialWait+25)');
+  });
+
   it("records a distinct reviewer link and approval before passenger publication", () => {
     const submitted = journey.indexOf('const submitted=await fetch(app+"/api/business-intake"');
     const curated = journey.indexOf('await rest("/rlg_businesses",{method:"POST"');

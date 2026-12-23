@@ -26,7 +26,7 @@ describe("isolated application-to-publication acceptance contract", () => {
   it("records a distinct reviewer link and approval before passenger publication", () => {
     const submitted = journey.indexOf('const submitted=await fetch(app+"/api/business-intake"');
     const curated = journey.indexOf('await rest("/rlg_businesses",{method:"POST"');
-    const linked = journey.indexOf('reviewed_business_id:listingRows[0].id');
+    const linked = journey.indexOf('businessId:listingRows[0].id');
     const approved = journey.indexOf('await rest("/rlg_business_verification_evidence"');
     const published = journey.indexOf('const published=await rest(');
     expect([submitted, curated, linked, approved, published].every((n) => n >= 0)).toBe(true);

@@ -6,7 +6,7 @@ describe("offline founding pilot release preflight", () => {
     const p = spawnSync(process.execPath, ["scripts/pilot-release-readiness.mjs"], {
       encoding: "utf8",
       cwd: process.cwd(),
-      env: { PATH: process.env.PATH ?? "" },
+      env: { ...process.env, PATH: process.env.PATH ?? "" },
     });
     expect(p.error).toBeUndefined();
     expect(p.status).toBe(0);

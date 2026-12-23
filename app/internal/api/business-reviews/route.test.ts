@@ -13,7 +13,8 @@ function request(value: unknown, origin?: string) {
   });
   // Match the effective URL NextRequest exposes to the route. Never accept
   // arbitrary caller origins: explicit mismatches remain covered separately.
-  req.headers.set("origin", origin ?? new URL(req.url).origin);
+  req.headers.set("host", "127.0.0.1:3000");
+  req.headers.set("origin", origin ?? "http://127.0.0.1:3000");
   req.headers.set("sec-fetch-site", origin ? "cross-site" : "same-origin");
   return req;
 }

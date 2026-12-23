@@ -188,6 +188,7 @@ echo "[E2E] PostgREST responded on loopback"
 # Temporary in-memory credentials for local /internal HTTP access only.
 INTERNAL_USER="rlg-qa-operator"
 INTERNAL_PASS="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(24).toString("hex"))')"
+OPERATOR_ASSERTION_KEY="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(48).toString("hex"))')"
 
 # Only the Next server receives the ephemeral QA JWT; no keys are committed or printed.
 env -u VERCEL -u VERCEL_ENV \
@@ -197,6 +198,7 @@ env -u VERCEL -u VERCEL_ENV \
  RLG_PLACEMENT_SIGNING_KEY="$JWT_SECRET" \
  RLG_PREVIEW_SUPABASE_REF= RLG_PRODUCTION_SUPABASE_REF= \
  RLG_INTERNAL_USERNAME="$INTERNAL_USER" RLG_INTERNAL_PASSWORD="$INTERNAL_PASS" \
+ RLG_LOCAL_OPERATOR_ASSERTION_KEY="$OPERATOR_ASSERTION_KEY" \
  node_modules/.bin/next start -H 127.0.0.1 -p "$APP_PORT" > "$TMP/next.log" 2>&1 &
 APP_PID=$!
 ready=0
@@ -211,6 +213,7 @@ RLG_LOCAL_APP_BASE="http://127.0.0.1:$APP_PORT" \
  RLG_LOCAL_API_BASE="http://127.0.0.1:$API_PORT" \
  RLG_LOCAL_JWT="$JWT" RLG_LOCAL_QA_RUN_ID="$QA_RUN_ID" \
  RLG_LOCAL_INTERNAL_USER="$INTERNAL_USER" RLG_LOCAL_INTERNAL_PASS="$INTERNAL_PASS" \
+ RLG_LOCAL_OPERATOR_ASSERTION_KEY="$OPERATOR_ASSERTION_KEY" \
  node tests/http/rlg-local-postgrest-journey.mjs || { echo "[E2E] Next server last messages:" >&2; tail -n 25 "$TMP/next.log" >&2; exit 1; }
 echo "[E2E] PASS disposable local positive-path QR integration"
 echo "[E2E] NOT VERIFIED: complete historical Supabase migrations, hosted auth/RLS, SSO HTTPS, real passengers"

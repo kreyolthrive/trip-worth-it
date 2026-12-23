@@ -1,0 +1,35 @@
+# Rider Local Guide — Operator identity and membership QA gate
+
+**Date:** December 22, 2026. **Status:** Draft-only isolated QA implementation, Mac acceptance pending. **Release:** NO-GO.
+
+## Accepted predecessor
+
+At `cfd053a`, owner Mac verified 122/122 automated tests, the restricted `rlg_qa_auditor` SQL boundary, all private merchant review/duplicate/quota controls, and the complete passenger QR attribution journey. That was *not* individual operator identity verification.
+
+## This iteration's implementation
+
+- `lib/rlgLocalOperatorAssertion.ts` verifies a short-lived HMAC-signed *synthetic* QA assertion; it checks signature, issuer, audience, UUID actor ID, issued/expiry timestamps and a short validity window. This token is generated only by a disposable test harness and is **not a Supabase Auth or SSO identity**.
+- The disposable fixture creates `rlg_operator_memberships(operator_id, role, active)` as a protected service-role-only table. `anon`, `authenticated` and `rlg_qa_auditor` have no membership-table rights.
+- `POST /internal/api/business-reviews` still requires the local Basic-auth proxy and loopback-only runtime, *plus* the signed synthetic actor assertion. It looks up active `reviewer` membership on every decision, ignores any caller-provided role, and writes the stable actor UUID to `reviewer_id`.
+- The intake UPDATE trigger checks that the referenced `reviewer_id` is still an active reviewer *inside the same transaction*, then inserts an append-only audit row with that UUID. This closes a membership-revocation race between the HTTP lookup and the persisted decision in isolated QA.
+- The manual browser review form is disabled until real session-based operator sign-in is integrated. No browser-accessible service-role secret or test assertion issuer is introduced.
+- The isolated HTTP suite now checks forged/expired assertions, wrong-role and revoked identities, review success, exactly one identity-linked audit, duplicate replay rejection and rejected-application audit, while retaining the full QR journey.
+
+## Why this is not a real identity system yet
+
+Basic auth and a harness-signed UUID only simulate a trusted identity provider. They do not establish a human user's identity or session lifecycle. For actual business onboarding, integrate a real IdP (e.g. Supabase Auth): validate each session server-side against the provider, enforce MFA/expiry, associate an immutable provider subject with memberships, recheck membership on every write, require a separate approver, and validate hosted RLS, migrations, privilege grants, session revocation and CSRF controls. No production authentication was enabled here.
+
+## Owner verification
+
+From clean checkout, Docker running:
+
+```bash
+cd ~/rlg-pr10-local-qa
+git status --short
+git fetch origin fix/rlg-approved-evidence-gate-dec20
+git switch --detach FETCH_HEAD
+npm run build
+bash tests/http/run-local-postgrest-e2e.sh
+```
+
+Expect **128 tests across 31 test files** (prior 122/30; 2 new API tests, 3 assertion tests, 1 boundary contract test) and a passing HTTP E2E with explicit identity/role/revocation checks. These results are **not yet verified**. If failure, inspect before advancing. PR remains draft and unmerged, and no hosted database was modified.

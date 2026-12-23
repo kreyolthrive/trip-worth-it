@@ -25,6 +25,7 @@ describe("audited business decision pilot boundary", () => {
     expect(fixture).toContain("create table public.rlg_operator_memberships");
     expect(fixture).toContain("reviewer_id uuid not null references public.rlg_operator_memberships");
     expect(fixture).toContain("new.reviewer_id is null");
+    expect(fixture).toContain("grant update (status, reviewed_business_id, reviewed_by, reviewer_id, review_reason)");
     expect(page).toContain("Browser manual review is disabled");
   });
 

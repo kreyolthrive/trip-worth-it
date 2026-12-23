@@ -149,7 +149,15 @@ try{
   "Content-Type":"application/json",Origin:"https://untrusted.invalid",
   Authorization:reviewCredentials
  },body:JSON.stringify(reviewPayload)});
- status(crossOrigin,403,"cross-origin reviewer action forbidden");
+ assert([403,404].includes(crossOrigin.status),
+   "cross-origin reviewer action must be rejected by Next.js or by the route");
+ const beforeReview=await rest("/business_intake_leads?select=status,reviewed_business_id&id=eq."+intakeRows[0].id);
+ assert.equal(beforeReview.length,1,"synthetic applicant still exists after blocked cross-origin request");
+ assert.equal(beforeReview[0].status,"new","cross-origin attempt cannot change review status");
+ assert.equal(beforeReview[0].reviewed_business_id,null,"cross-origin attempt cannot link a business");
+ const beforeAudit=await rest("/rlg_business_intake_review_audit?select=id&application_id=eq."+intakeRows[0].id);
+ assert.equal(beforeAudit.length,0,"cross-origin request must leave no audit mutation");
+ console.log("[QA HTTP] PASS cross-origin reviewer action denied and state unchanged HTTP "+crossOrigin.status);
  const linked=await fetch(reviewUrl,{method:"POST",headers:{
   "Content-Type":"application/json",Origin:app,Authorization:reviewCredentials
  },body:JSON.stringify(reviewPayload)});

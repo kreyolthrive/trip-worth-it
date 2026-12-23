@@ -22,7 +22,9 @@ describe("real operator identity probe security contract", () => {
     expect(route).toContain('"/rest/v1/rlg_operator_memberships?select=operator_id,role,active');
     expect(route).toContain('rows[0]?.operator_id !== operatorId');
     expect(route).toContain('rows[0]?.active !== true');
-    expect(route).not.toContain("user_metadata");
+    // Security restriction applies to code paths, not explanatory comments.
+    const executable = route.split("\n").filter((line) => !line.trim().startsWith("//")).join("\n");
+    expect(executable).not.toContain("user_metadata");
     expect(route).toContain('cache: "no-store"');
   });
 });

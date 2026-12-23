@@ -166,6 +166,39 @@ try{
  assert.equal(audit[0].reviewed_business_id,listingRows[0].id);
  assert.equal(audit[0].reviewed_by,process.env.RLG_LOCAL_INTERNAL_USER);
  console.log("[QA HTTP] PASS audited and replay-safe QA reviewer action");
+
+ // A different synthetic applicant can be rejected without creating a listing.
+ const rejectedSubmission=await fetch(app+"/api/business-intake",{
+  method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({
+   businessName:"Rejected synthetic QA candidate",
+   ownerName:"Local QA Reviewer",email:"rejected-qa@example.test",
+   category:"Food & Restaurants",description:"Disposable rejection test.",
+   preferredCta:"Visit Website",consent:true
+  })
+ });
+ status(rejectedSubmission,202,"synthetic rejection candidate received");
+ const rejectedRows=await rest("/business_intake_leads?select=id,status&business_name=eq.Rejected%20synthetic%20QA%20candidate");
+ assert.equal(rejectedRows.length,1,"exactly one rejection candidate stored");
+ const rejectedDecision=await fetch(reviewUrl,{method:"POST",headers:{
+  "Content-Type":"application/json",Origin:app,Authorization:reviewCredentials
+ },body:JSON.stringify({
+  action:"reject",applicationId:rejectedRows[0].id,businessId:null,
+  reason:"Synthetic candidate failed independent eligibility review"
+ })});
+ status(rejectedDecision,200,"private reviewer rejects unrelated synthetic application");
+ assert.deepEqual(await rejectedDecision.json(),{ok:true,status:"rejected"});
+ const rejectedAudit=await rest("/rlg_business_intake_review_audit?select=old_status,new_status,reviewed_business_id&application_id=eq."+rejectedRows[0].id);
+ assert.equal(rejectedAudit.length,1,"rejection decision was audited once");
+ assert.equal(rejectedAudit[0].old_status,"new");
+ assert.equal(rejectedAudit[0].new_status,"rejected");
+ assert.equal(rejectedAudit[0].reviewed_business_id,null);
+ const rejectedAfter=await rest("/business_intake_leads?select=status,reviewed_business_id&id=eq."+rejectedRows[0].id);
+ assert.equal(rejectedAfter[0].status,"rejected");
+ assert.equal(rejectedAfter[0].reviewed_business_id,null);
+ const unauthorizedMerchant=await rest("/rlg_businesses?select=id&business_name=eq.Rejected%20synthetic%20QA%20candidate");
+ assert.equal(unauthorizedMerchant.length,0,"rejected applicant cannot create a directory listing");
+ console.log("[QA HTTP] PASS rejected candidate remains unpublished with exactly one audit entry");
  const reviewed=await rest("/business_intake_leads?select=id,status,reviewed_business_id&id=eq."+intakeRows[0].id);
  assert.equal(reviewed.length,1,"intake review record persisted");
  assert.equal(reviewed[0].status,"reviewed","intake review state recorded");

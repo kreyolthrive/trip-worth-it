@@ -44,3 +44,11 @@ Draft corrections:
 - Source contract tests updated for the revised check and rejection semantics.
 
 **These new commits have not been rerun on the owner Mac yet**. Build and E2E remain pending; do not mark the audited review workflow accepted or production ready. No hosted changes were made.
+
+## Second owner test at 6fd4934 and next isolated test correction
+
+Owner ran `npm run build` at `6fd4934`. The same three route unit tests returned 403 rather than the expected 400, 200 and 409; **113/116 passed**, so lint/build did not execute. The attached E2E transcript ends immediately after running `bash tests/http/run-local-postgrest-e2e.sh`; its final outcome is unknown and must not be assumed.
+
+The implementation still enforces a same-origin check. Investigation isolated a mismatch in the fabricated `NextRequest` test helper: the origin was hardcoded instead of based on its effective `req.url`, and browser fetch-site metadata was not explicitly represented. The updated test helper now derives the normal origin from `new URL(req.url).origin`, keeps a separate explicitly cross-site adversarial origin, and sets `sec-fetch-site` to `same-origin` or `cross-site` accordingly. The route's same-origin and remote-host restrictions are unchanged. The new tests have **not yet been run on the owner Mac**.
+
+Retest from the clean isolated checkout with `npm run test -- app/internal/api/business-reviews/route.test.ts` first, then `npm run build`, then `bash tests/http/run-local-postgrest-e2e.sh`. If the focused test still returns 403, do not weaken auth: inspect the constructed request URL/header values and server response in the local harness before further edits. No hosted work or release authorization.

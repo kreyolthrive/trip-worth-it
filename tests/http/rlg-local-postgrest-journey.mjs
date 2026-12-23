@@ -2,7 +2,7 @@
 // Real local-only HTTP verification against disposable PostgREST and Next.js.
 // No Supabase cloud endpoint, payments, production data or real riders.
 import assert from "node:assert/strict";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 
 const { RLG_LOCAL_APP_BASE:app, RLG_LOCAL_API_BASE:api, RLG_LOCAL_JWT:jwt,
   RLG_LOCAL_QA_RUN_ID:runId } = process.env;
@@ -161,6 +161,21 @@ try{
  const anonymousIntake=await fetch(api+"/business_intake_leads?select=id");
  assert([401,403].includes(anonymousIntake.status),
    "intake owner information must not be accessible anonymously");
+ const operatorId="33333333-3333-4333-8333-333333333333";
+ const otherId="55555555-5555-4555-8555-555555555555";
+ const claim=(id=operatorId,expired=false)=>{
+  const now=Math.floor(Date.now()/1000);
+  const payload=Buffer.from(JSON.stringify({
+   iss:"rlg-disposable-test-harness",aud:"rlg-local-review-qa",sub:id,
+   iat:now,exp:expired?now-1:now+120
+  })).toString("base64url");
+  return payload+"."+createHmac("sha256",process.env.RLG_LOCAL_OPERATOR_ASSERTION_KEY).update(payload).digest("base64url");
+ };
+ await rest("/rlg_operator_memberships",{method:"POST",body:JSON.stringify([
+  {operator_id:operatorId,role:"reviewer",active:true},
+  {operator_id:otherId,role:"auditor",active:true}
+ ])});
+ const qaAssertion=claim();
  const reviewUrl=app+"/internal/api/business-reviews";
  const reviewCredentials="Basic "+Buffer.from(process.env.RLG_LOCAL_INTERNAL_USER+":"+process.env.RLG_LOCAL_INTERNAL_PASS).toString("base64");
  const reviewPayload={
@@ -173,7 +188,7 @@ try{
  status(unauthReview,401,"unauthenticated review forbidden");
  const crossOrigin=await fetch(reviewUrl,{method:"POST",headers:{
   "Content-Type":"application/json",Origin:"https://untrusted.invalid",
-  Authorization:reviewCredentials
+  Authorization:reviewCredentials,"x-rlg-qa-operator-assertion":qaAssertion
  },body:JSON.stringify(reviewPayload)});
  assert([403,404].includes(crossOrigin.status),
    "cross-origin reviewer action must be rejected by Next.js or by the route");
@@ -184,21 +199,43 @@ try{
  const beforeAudit=await rest("/rlg_business_intake_review_audit?select=id&application_id=eq."+intakeRows[0].id);
  assert.equal(beforeAudit.length,0,"cross-origin request must leave no audit mutation");
  console.log("[QA HTTP] PASS cross-origin reviewer action denied and state unchanged HTTP "+crossOrigin.status);
+ const tryIdentity=async(assertion)=>fetch(reviewUrl,{method:"POST",headers:{
+  "Content-Type":"application/json",Origin:app,Authorization:reviewCredentials,
+  "x-rlg-qa-operator-assertion":assertion
+ },body:JSON.stringify(reviewPayload)});
+ const forged=await tryIdentity("forged.invalid");
+ status(forged,403,"forged operator assertion denied");
+ const expired=await tryIdentity(claim(operatorId,true));
+ status(expired,403,"expired operator assertion denied");
+ const wrongRole=await tryIdentity(claim(otherId));
+ status(wrongRole,403,"auditor cannot review");
+ await rest("/rlg_operator_memberships?operator_id=eq."+operatorId,{method:"PATCH",
+  body:JSON.stringify({active:false})});
+ const revoked=await tryIdentity(qaAssertion);
+ status(revoked,403,"revoked operator membership denied");
+ await rest("/rlg_operator_memberships?operator_id=eq."+operatorId,{method:"PATCH",
+  body:JSON.stringify({active:true})});
+ const beforeIdentityAudit=await rest("/rlg_business_intake_review_audit?select=id&application_id=eq."+intakeRows[0].id);
+ assert.equal(beforeIdentityAudit.length,0,"failed identity checks must not create audit rows");
+ console.log("[QA HTTP] PASS signed QA operator identity, wrong role and revocation checks");
  const linked=await fetch(reviewUrl,{method:"POST",headers:{
-  "Content-Type":"application/json",Origin:app,Authorization:reviewCredentials
+  "Content-Type":"application/json",Origin:app,Authorization:reviewCredentials,
+  "x-rlg-qa-operator-assertion":qaAssertion
  },body:JSON.stringify(reviewPayload)});
  status(linked,200,"authenticated QA reviewer links intake to curated listing");
  assert.deepEqual(await linked.json(),{ok:true,status:"reviewed"});
  const replay=await fetch(reviewUrl,{method:"POST",headers:{
-  "Content-Type":"application/json",Origin:app,Authorization:reviewCredentials
+  "Content-Type":"application/json",Origin:app,Authorization:reviewCredentials,
+  "x-rlg-qa-operator-assertion":qaAssertion
  },body:JSON.stringify(reviewPayload)});
  status(replay,409,"replayed QA review forbidden");
- const audit=await rest("/rlg_business_intake_review_audit?select=application_id,old_status,new_status,reviewed_business_id,reviewed_by&application_id=eq."+intakeRows[0].id);
+ const audit=await rest("/rlg_business_intake_review_audit?select=application_id,old_status,new_status,reviewed_business_id,reviewed_by,reviewer_id&application_id=eq."+intakeRows[0].id);
  assert.equal(audit.length,1,"exactly one atomic reviewer audit row recorded");
  assert.equal(audit[0].old_status,"new");
  assert.equal(audit[0].new_status,"reviewed");
  assert.equal(audit[0].reviewed_business_id,listingRows[0].id);
- assert.equal(audit[0].reviewed_by,process.env.RLG_LOCAL_INTERNAL_USER);
+ assert.equal(audit[0].reviewed_by,operatorId);
+ assert.equal(audit[0].reviewer_id,operatorId);
  console.log("[QA HTTP] PASS audited and replay-safe QA reviewer action");
 
  // A different synthetic applicant can be rejected without creating a listing.
@@ -215,18 +252,20 @@ try{
  const rejectedRows=await rest("/business_intake_leads?select=id,status&business_name=eq.Rejected%20synthetic%20QA%20candidate");
  assert.equal(rejectedRows.length,1,"exactly one rejection candidate stored");
  const rejectedDecision=await fetch(reviewUrl,{method:"POST",headers:{
-  "Content-Type":"application/json",Origin:app,Authorization:reviewCredentials
+  "Content-Type":"application/json",Origin:app,Authorization:reviewCredentials,
+  "x-rlg-qa-operator-assertion":qaAssertion
  },body:JSON.stringify({
   action:"reject",applicationId:rejectedRows[0].id,businessId:null,
   reason:"Synthetic candidate failed independent eligibility review"
  })});
  status(rejectedDecision,200,"private reviewer rejects unrelated synthetic application");
  assert.deepEqual(await rejectedDecision.json(),{ok:true,status:"rejected"});
- const rejectedAudit=await rest("/rlg_business_intake_review_audit?select=old_status,new_status,reviewed_business_id&application_id=eq."+rejectedRows[0].id);
+ const rejectedAudit=await rest("/rlg_business_intake_review_audit?select=old_status,new_status,reviewed_business_id,reviewer_id&application_id=eq."+rejectedRows[0].id);
  assert.equal(rejectedAudit.length,1,"rejection decision was audited once");
  assert.equal(rejectedAudit[0].old_status,"new");
  assert.equal(rejectedAudit[0].new_status,"rejected");
  assert.equal(rejectedAudit[0].reviewed_business_id,null);
+ assert.equal(rejectedAudit[0].reviewer_id,operatorId);
  const rejectedAfter=await rest("/business_intake_leads?select=status,reviewed_business_id&id=eq."+rejectedRows[0].id);
  assert.equal(rejectedAfter[0].status,"rejected");
  assert.equal(rejectedAfter[0].reviewed_business_id,null);

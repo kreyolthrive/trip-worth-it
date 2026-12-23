@@ -134,6 +134,7 @@ export default async function PilotOperationsPage() {
           replay, authenticated reviewer audit trails and consent controls still require sign-off.
         </section>
         <nav className="flex flex-wrap gap-3 text-sm font-bold">
+          <a href="/internal/pilot-review-qa" className="rounded-lg border bg-white px-4 py-3">Disposable QA review decisions</a>
           <a href="/internal/placements" className="rounded-lg border bg-white px-4 py-3">QA placement inventory</a>
           <a href="/internal/qa-placement-evidence" className="rounded-lg border bg-white px-4 py-3">QA QR evidence</a>
           <a href="/business-pilot" className="rounded-lg border bg-white px-4 py-3">Business application</a>

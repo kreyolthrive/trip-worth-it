@@ -44,3 +44,13 @@ bash tests/http/run-local-postgrest-e2e.sh
 Expected **135 tests across 33 files** (128 + 5 new route tests + 2 new source boundary tests). The existing local integration should remain unchanged. Real Supabase Auth verification remains **unverified** because the probe is disabled without an explicitly approved, populated isolated preview.
 
 PR #11 stays draft and unmerged. No service billing, real merchant onboarding, public release or passenger QR deployment.
+
+## Owner Mac acceptance on December 23, 2026 — local tests PASSED
+
+At commit `6ac386c`, owner Mac ran `npm run build` and `bash tests/http/run-local-postgrest-e2e.sh`: **135/135 automated tests across 33 files passed**, TypeScript and Next.js build passed, zero ESLint errors (two pre-existing image optimization warnings), all 18 static routes generated. The new `/internal/api/operator-session` endpoint appears as a dynamic route. The disposable PostgreSQL 17/PostgREST/Next.js HTTP integration passed fully: least-privilege auditor grants, applicant duplicate/contact quota, reviewer authorization and identity-linked audit, separate publication evidence, signed QR attribution, driver reassignment, revocation, and isolated resource cleanup.
+
+**Accepted:** disabled-by-default, read-only Supabase Auth preview adapter passed mocked Auth and membership tests; previous synthetic local business/QR path remains intact. **Not accepted:** real Supabase Auth provider or MFA session test, hosted preview membership table/RLS, historical migration replay, real operator login or any production permission. No hosted deployment occurred.
+
+The owner also ran `npm audit --omit=dev` and obtained **0 reported production dependency vulnerabilities**. Full `npm audit` reported **17 total advisories: 1 low, 10 moderate, 4 high, 2 critical**, primarily development and build tooling. Triage and controlled lockfile updates remain a pre-release workstream; do not use blind `npm audit fix`. A local untracked `pnpm-lock.yaml` was observed in the user's checkout and should not be committed as part of npm-only changes without deliberate package-manager migration.
+
+**Release remains NO-GO; PR #11 remains draft.**

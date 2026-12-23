@@ -51,3 +51,11 @@ The owner ran `node scripts/pilot-release-readiness.mjs` on `fc58d50`. All six r
 The `npm run build` run did NOT pass: Vitest reported **124 passed and 12 failed across 34 files**, with most failures at the default five-second per-test timeout and extreme transform/import durations (over 250/300 seconds total). An isolated reviewer test also reported 403 instead of 409 during that overloaded run; its behavior should be retested after resource isolation rather than assumed a source-code regression. Because tests failed, lint and Next.js compilation were not executed on this commit.
 
 The next draft config change sets `fileParallelism: false` and `maxWorkers: 2` to avoid resource contention during concurrent Next imports and mocked module/environment setup. This changes **test scheduling only**, not acceptance assertions or production code. It must be rerun on the owner's Mac; do not mark the 136-test build accepted until all tests, lint and Next build pass. The full HTTP journey is already accepted at the previous commit. No hosted changes.
+
+## Owner Mac acceptance at 6c731bf — clean full build
+
+The owner executed `npm run build` on `6c731bf` after the Vitest scheduling and `spawnSync` environment-type corrections. Results: **136/136 Vitest tests across 34 files**, ESLint **zero errors** (two known `<img>` performance warnings), successful Next.js 16.5.3 compile, TypeScript pass, and 18/18 static pages generated. The preview-only read-only `/internal/api/operator-session` route appears in the dynamic route manifest.
+
+The prior `fc58d50` disposable PostgreSQL/PostgREST/Next.js integration fully passed and was not repeated after these test-only changes. The offline readiness report still distinguishes repository-local gates from unverified external evidence and retains `release: NO-GO`.
+
+**Accepted:** stable local test/build gate at `6c731bf`. **Not accepted:** real Supabase Auth provider, hosted RLS/role membership, full migration replay, independent security signoff, live driver vehicle QR deployment or payouts. An untracked `pnpm-lock.yaml` remains in the owner checkout; the repository uses `package-lock.json` for npm. Do not merge or deploy without separate authorization.

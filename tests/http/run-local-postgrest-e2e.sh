@@ -124,6 +124,18 @@ if docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc
  exit 1
 fi
 echo "[E2E] PASS local auditor role metadata access, private-field denial and no mutation grants"
+# The reviewer PATCH includes both the human-readable label and immutable
+# reviewer UUID. A column grant omission must fail before we start Next.js.
+REVIEW_GRANTS="$(docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc "
+select bool_and(has_column_privilege('service_role', 'public.business_intake_leads', col, 'UPDATE'))
+from (values ('status'),('reviewed_business_id'),('reviewed_by'),('reviewer_id'),('review_reason')) as c(col);
+")"
+if [[ "$REVIEW_GRANTS" != "t" ]]; then
+ echo "[E2E] FAIL reviewer identity update column grants" >&2
+ exit 1
+fi
+echo "[E2E] PASS scoped reviewer decision column grants"
+
 
 # Synthetic QA fixtures only. No real drivers, user accounts or merchants.
 docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa <<'SQL' > "$TMP/fixtures.log"

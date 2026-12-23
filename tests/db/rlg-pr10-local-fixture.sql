@@ -124,7 +124,7 @@ create policy rlg_qa_auditor_read_queue on public.business_intake_leads
  for select to rlg_qa_auditor using (true);
 revoke all on public.business_intake_leads from public, anon, authenticated;
 grant select, insert on public.business_intake_leads to service_role;
-grant update (status, reviewed_business_id, reviewer_id, review_reason)
+grant update (status, reviewed_business_id, reviewed_by, reviewer_id, review_reason)
  on public.business_intake_leads to service_role;
 
 -- Atomic, append-only QA reviewer decisions. No real operator identity is

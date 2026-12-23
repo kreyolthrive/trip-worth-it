@@ -43,3 +43,11 @@ npm audit
 ```
 
 Expected for the new changes: **136 unit tests across 34 files**, if no other commits are added. The preflight should print `"release": "NO-GO"`; the prior synthetic HTTP integration should still pass. The user Mac has **not** verified these new commits. All merchant approvals, real driver rewards, commercial billing and passenger QR distribution remain disabled.
+
+## Mac owner verification at fc58d50 — preflight and E2E pass, unit suite under contention
+
+The owner ran `node scripts/pilot-release-readiness.mjs` on `fc58d50`. All six repository-local checks passed and the output remained **NO-GO**, with six independently required release-evidence items unverified. The disposable PostgreSQL/PostgREST/Next.js HTTP integration passed completely, including reviewer identity/membership revocation, audit, merchant publication, deduplication, QR attribution, reassignment and revocation.
+
+The `npm run build` run did NOT pass: Vitest reported **124 passed and 12 failed across 34 files**, with most failures at the default five-second per-test timeout and extreme transform/import durations (over 250/300 seconds total). An isolated reviewer test also reported 403 instead of 409 during that overloaded run; its behavior should be retested after resource isolation rather than assumed a source-code regression. Because tests failed, lint and Next.js compilation were not executed on this commit.
+
+The next draft config change sets `fileParallelism: false` and `maxWorkers: 2` to avoid resource contention during concurrent Next imports and mocked module/environment setup. This changes **test scheduling only**, not acceptance assertions or production code. It must be rerun on the owner's Mac; do not mark the 136-test build accepted until all tests, lint and Next build pass. The full HTTP journey is already accepted at the previous commit. No hosted changes.

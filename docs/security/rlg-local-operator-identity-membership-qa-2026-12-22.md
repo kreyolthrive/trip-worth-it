@@ -41,3 +41,11 @@ At `781d924` the owner Mac passed `node --check`, **128/128 Vitest tests across 
 The fixture explicitly granted service_role column-level UPDATE on `status`, `reviewed_business_id`, `reviewer_id` and `review_reason`, but the API additionally patches `reviewed_by`. That column was omitted from the grant during the identity iteration, resulting in a likely PostgREST permission rejection. Draft fix restores precisely that column to the **service_role-only** UPDATE grant, while leaving all `anon`, `authenticated` and auditor grants unchanged. The E2E runner now checks all five reviewer PATCH column privileges under `service_role` before booting Next, and a source guard protects the grant.
 
 **Not yet independently retested:** owner must rerun build and disposable HTTP integration. Do not claim full identity-linked decision audit, merchant publication, or QR continuation acceptance on this attempted run. Hosted authentication and migration replay remain NO-GO.
+
+## Owner Mac acceptance at 40528e1 — PASSED
+
+Owner reran `npm run build` and `bash tests/http/run-local-postgrest-e2e.sh` on `40528e1`. **128/128 Vitest tests across 31 files passed**, zero lint errors with two known nonblocking image optimization warnings, TypeScript/Next build success and 18 static pages. The disposable Postgres 17/PostgREST/Next.js test replay succeeded with explicit five-column reviewer UPDATE grant preflight.
+
+The HTTP test demonstrated rejection of forged and expired assertions, auditor-role and revoked-member denials, authorized reviewer HTTP 200, duplicate review HTTP 409, identity-linked review and rejection audit records, independent approval-before-publication, QR scan/click signing and deduplication, merchant review withdrawal/reapproval, stale attribution denial after reassignment, and revocation. Disposable containers, network and processes cleaned up.
+
+**Accepted:** synthetic signed operator assertion + protected reviewer membership + UUID-linked audit in isolated local QA. **Not accepted:** real human SSO sessions, fresh hosted authorization membership and RLS, full historical migration replay, independent production security signoff, real passengers/driver payout. PR #11 stays draft and production NO-GO.

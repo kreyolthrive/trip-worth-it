@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   // forwarded host headers or a caller-supplied arbitrary domain.
   const host = request.headers.get("host");
   const origin = request.headers.get("origin");
-  if (!host || !/^127\\.0\\.0\\.1:[0-9]{2,5}$/.test(host) ||
+  if (!host || !/^127\.0\.0\.1:[0-9]{2,5}$/.test(host) ||
       origin !== "http://" + host ||
       request.headers.get("sec-fetch-site") === "cross-site") {
     return respond(403, "Same-origin operator action required");

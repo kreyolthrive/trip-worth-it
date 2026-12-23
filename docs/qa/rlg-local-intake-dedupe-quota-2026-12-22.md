@@ -34,3 +34,13 @@ bash tests/http/run-local-postgrest-e2e.sh
 Expected unit test count: **120 tests across 29 files** (three new intake tests, one source contract). The disposable Docker E2E must pass the new duplicate/quota gate and all existing reviewer, publication and QR checks. No current-run Mac confirmation yet.
 
 **Release remains NO-GO**, PR #11 stays draft and unmerged. No hosted database, paid tools, production QR placement, payouts or merchant billing are authorized.
+
+## Owner Mac acceptance — PASSED at efd329a (December 22, 2026)
+
+Owner ran `npm run build` at `efd329a`: **120/120 Vitest tests passed across 29 files**. ESLint completed with zero errors and two previously observed image optimization warnings; TypeScript and Next.js compiled and generated 18/18 static pages.
+
+The owner also completed the disposable local PostgreSQL 17 + PostgREST + Next.js HTTP journey. Verified: initial synthetic application 202; normalized duplicate 202 without adding a row; second and third distinct applications by the same contact each 202; fourth distinct application 429 with no fourth record; restricted review queue; authenticated and audited review/rejection; separate publication evidence; signed QR attribution, deduplication, reassignment and revocation. Temporary processes, containers and network were removed.
+
+**Milestone accepted: disposable local duplicate and per-contact quota enforcement.** This does not imply production bot detection or hosted rate limiting. No hosted or live system changes, no paid service actions, no merge and no real pilot deployment.
+
+**Next gate:** before receiving real merchant applications, replace temporary basic-auth with durable actor identities/RBAC, validate least-privilege database grants and RLS in a properly isolated non-production environment, reproduce the complete historical migration chain, and implement IP-aware abuse limits accessible to legitimate multi-location merchants. No production release until independent security approval.

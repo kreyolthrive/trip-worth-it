@@ -23,7 +23,13 @@ export async function POST(request: NextRequest) {
     !!base && /^http:\/\/127\.0\.0\.1:[0-9]{2,5}$/.test(base) &&
     !!key && key.length >= 32 && process.env.RLG_LOCAL_POSTGREST_KEY === key;
   if (!isLocal) return respond(503, "QA decisions unavailable outside disposable loopback");
-  if (request.headers.get("origin") !== new URL(request.url).origin ||
+  // Next.js may normalize request.url while retaining the actual loopback
+  // Host header. Accept only an exact local Host + Origin pair; never trust
+  // forwarded host headers or a caller-supplied arbitrary domain.
+  const host = request.headers.get("host");
+  const origin = request.headers.get("origin");
+  if (!host || !/^127\\.0\\.0\\.1:[0-9]{2,5}$/.test(host) ||
+      origin !== "http://" + host ||
       request.headers.get("sec-fetch-site") === "cross-site") {
     return respond(403, "Same-origin operator action required");
   }

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import LocalReviewForm from "./LocalReviewForm";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -22,7 +21,7 @@ export default function PilotReviewQaPage() {
         application is not approved for passenger publication; separate independently
         verified evidence is required. Decisions are audited and may not be replayed.
       </p>
-      {allowed ? <LocalReviewForm /> :
+      {allowed ? <p role="alert" className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">QA decisions require a signed, short-lived test-harness operator identity and active database membership. Browser manual review is disabled until a verified identity provider is integrated. Use the isolated HTTP QA runner to exercise the audited decision flow.</p> :
         <p role="alert" className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
           QA review actions are unavailable outside disposable localhost.
         </p>}

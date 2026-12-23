@@ -7,6 +7,7 @@ begin
  if not exists(select 1 from pg_roles where rolname='anon') then create role anon nologin;end if;
  if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin;end if;
  if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls;end if;
+ if not exists(select 1 from pg_roles where rolname='rlg_qa_auditor') then create role rlg_qa_auditor nologin nobypassrls;end if;
 end $body$;
 grant usage on schema public to service_role;
 create table public.drivers (
@@ -100,7 +101,15 @@ create trigger rlg_local_intake_quota_guard
 before insert on public.business_intake_leads
 for each row execute function public.rlg_local_intake_quota();
 
+-- An explicit NOLOGIN, NO BYPASSRLS security probe role. It can read
+-- business queue metadata, never private applicant contact fields or
+-- reviewer decisions. This role is not provisioned in hosted Supabase.
+grant usage on schema public to rlg_qa_auditor;
 alter table public.business_intake_leads enable row level security;
+grant select (id, business_name, category, status, created_at, reviewed_business_id)
+ on public.business_intake_leads to rlg_qa_auditor;
+create policy rlg_qa_auditor_read_queue on public.business_intake_leads
+ for select to rlg_qa_auditor using (true);
 revoke all on public.business_intake_leads from public, anon, authenticated;
 grant select, insert on public.business_intake_leads to service_role;
 grant update (status, reviewed_business_id, reviewed_by, review_reason)

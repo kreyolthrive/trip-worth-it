@@ -15,6 +15,10 @@ export default defineConfig({
     environment: "node",
     include: ["lib/**/*.test.ts", "app/**/*.test.ts", "tests/**/*.test.ts"],
     clearMocks: true,
+    // CI and local Colima can saturate on concurrent Next.js imports.
+    // Serialize test files so mocked module/env state stays deterministic.
+    fileParallelism: false,
+    maxWorkers: 2,
   },
   cacheDir: "./node_modules/.vitest",
 });

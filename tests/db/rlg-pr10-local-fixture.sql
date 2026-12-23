@@ -57,6 +57,49 @@ create table public.business_intake_leads (
    check (status in ('new', 'reviewed', 'rejected')),
  created_at timestamptz not null default now()
 );
+-- Local-only deterministic dedupe. Never put raw applicant contact details
+-- in public responses; this key stays inside the restricted database.
+create unique index rlg_intake_identity_unique_qa
+on public.business_intake_leads (
+ lower(btrim(business_name)),
+ coalesce(nullif(lower(btrim(email)), ''),
+          nullif(regexp_replace(phone, '[^0-9]', '', 'g'), ''))
+);
+
+-- Local-only contact submission quota: max 3 *new* businesses per rolling
+-- 24h. Serialize requests sharing a contact to close concurrent bypass.
+-- This is not a replacement for hosted per-IP / bot abuse protection.
+create or replace function public.rlg_local_intake_quota()
+returns trigger language plpgsql security invoker
+set search_path = public, pg_temp as $quota$
+declare
+ contact_key text;
+ recent_count integer;
+begin
+ contact_key := coalesce(nullif(lower(btrim(new.email)), ''),
+   nullif(regexp_replace(new.phone, '[^0-9]', '', 'g'), ''));
+ if contact_key is null then
+   raise exception 'Missing contact key' using errcode = '22023';
+ end if;
+ perform pg_advisory_xact_lock(hashtextextended(contact_key, 0));
+ select count(*) into recent_count
+ from public.business_intake_leads b
+ where coalesce(nullif(lower(btrim(b.email)), ''),
+     nullif(regexp_replace(b.phone, '[^0-9]', '', 'g'), '')) = contact_key
+ and b.created_at > now() - interval '24 hours';
+ if recent_count >= 3 then
+   raise exception 'Local intake quota reached' using errcode = 'P0001';
+ end if;
+ return new;
+end;
+$quota$;
+revoke all on function public.rlg_local_intake_quota()
+ from PUBLIC, anon, authenticated;
+grant execute on function public.rlg_local_intake_quota() to service_role;
+create trigger rlg_local_intake_quota_guard
+before insert on public.business_intake_leads
+for each row execute function public.rlg_local_intake_quota();
+
 alter table public.business_intake_leads enable row level security;
 revoke all on public.business_intake_leads from public, anon, authenticated;
 grant select, insert on public.business_intake_leads to service_role;

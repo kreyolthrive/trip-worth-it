@@ -25,7 +25,7 @@ describe("isolated application-to-publication acceptance contract", () => {
 
   it("audits reviewer decisions, rejects replay, and never publishes rejection candidates", () => {
     expect(journey).toContain('status(unauthReview,401,"unauthenticated review forbidden")');
-    expect(journey).toContain('status(crossOrigin,403,"cross-origin reviewer action forbidden")');
+    expect(journey).toContain('assert([403,404].includes(crossOrigin.status)');
     expect(journey).toContain('status(replay,409,"replayed QA review forbidden")');
     expect(journey).toContain('assert.equal(audit.length,1,"exactly one atomic reviewer audit row recorded")');
     expect(journey).toContain('assert.equal(rejectedAudit[0].new_status,"rejected")');

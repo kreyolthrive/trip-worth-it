@@ -42,6 +42,18 @@ create table public.rlg_businesses (
  participation_tier text default 'free',
  is_active boolean not null default true
 );
+-- Disposable operator memberships: only service_role may query/write these.
+-- Role strings are never accepted from the review caller.
+create table public.rlg_operator_memberships (
+ operator_id uuid primary key,
+ role text not null check (role in ('auditor','reviewer','approver')),
+ active boolean not null default true,
+ updated_at timestamptz not null default now()
+);
+alter table public.rlg_operator_memberships enable row level security;
+revoke all on public.rlg_operator_memberships from public, anon, authenticated, rlg_qa_auditor;
+grant select, insert, update (role, active, updated_at) on public.rlg_operator_memberships to service_role;
+
 -- Disposable intake storage mirrors the fields written by /api/business-intake.
 -- No hosted migration is implied; applications do not grant publication.
 create table public.business_intake_leads (
@@ -114,18 +126,6 @@ revoke all on public.business_intake_leads from public, anon, authenticated;
 grant select, insert on public.business_intake_leads to service_role;
 grant update (status, reviewed_business_id, reviewer_id, review_reason)
  on public.business_intake_leads to service_role;
-
--- Disposable operator memberships: only service_role may query/write these.
--- Role strings are never accepted from the review caller.
-create table public.rlg_operator_memberships (
- operator_id uuid primary key,
- role text not null check (role in ('auditor','reviewer','approver')),
- active boolean not null default true,
- updated_at timestamptz not null default now()
-);
-alter table public.rlg_operator_memberships enable row level security;
-revoke all on public.rlg_operator_memberships from public, anon, authenticated, rlg_qa_auditor;
-grant select, insert, update (role, active, updated_at) on public.rlg_operator_memberships to service_role;
 
 -- Atomic, append-only QA reviewer decisions. No real operator identity is
 -- authenticated here: reviewed_by is a test actor label and not SSO proof.

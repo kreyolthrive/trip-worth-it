@@ -70,6 +70,23 @@ if [[ "$READY" != 1 ]]; then
  echo "[REPLAY] BLOCKED: local PostgreSQL startup failed" >&2; exit 1
 fi
 : > "$TMP/results.txt"
+
+# Optional, explicitly diagnostic and disposable historical structure probe.
+# The default mode remains blank replay and MUST continue to fail when early
+# schema dependencies are missing. This is never a production migration.
+if [[ "${RLG_STRUCTURAL_BASELINE_DIAGNOSTIC:-}" == "1" ]]; then
+ echo "[REPLAY] DIAGNOSTIC ONLY: derive historical tables/keys/indexes without grants"
+ node tests/db/extract-structural-baseline.mjs "$TMP/historical-structure.sql"
+ if ! docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 \
+   -U postgres -d rlg_historical_replay \
+   < "$TMP/historical-structure.sql" > "$TMP/structure.out" 2> "$TMP/structure.err"; then
+  echo "[REPLAY] BLOCKED: diagnostic structural baseline failed" >&2
+  sed -n '1,35p' "$TMP/structure.err" >&2
+  exit 1
+ fi
+ echo "[REPLAY] DIAGNOSTIC STRUCTURE ONLY: NOT SUPABASE VERIFIED"
+fi
+
 for file in "${MIGRATIONS[@]}"; do
  echo "[REPLAY] Apply $file"
  if docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 \

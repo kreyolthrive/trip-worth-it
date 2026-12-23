@@ -135,12 +135,37 @@ try{
  const anonymousIntake=await fetch(api+"/business_intake_leads?select=id");
  assert([401,403].includes(anonymousIntake.status),
    "intake owner information must not be accessible anonymously");
- const linked=await fetch(api+"/business_intake_leads?id=eq."+intakeRows[0].id,{
-  method:"PATCH",
-  headers:{...headers,Prefer:"return=minimal"},
-  body:JSON.stringify({status:"reviewed",reviewed_business_id:listingRows[0].id})
- });
- status(linked,204,"private QA reviewer links intake to curated listing");
+ const reviewUrl=app+"/internal/api/business-reviews";
+ const reviewCredentials="Basic "+Buffer.from(process.env.RLG_LOCAL_INTERNAL_USER+":"+process.env.RLG_LOCAL_INTERNAL_PASS).toString("base64");
+ const reviewPayload={
+  action:"review",applicationId:intakeRows[0].id,businessId:listingRows[0].id,
+  reason:"Independent synthetic QA listing checked against submitted application"
+ };
+ const unauthReview=await fetch(reviewUrl,{method:"POST",headers:{
+  "Content-Type":"application/json",Origin:app
+ },body:JSON.stringify(reviewPayload)});
+ status(unauthReview,401,"unauthenticated review forbidden");
+ const crossOrigin=await fetch(reviewUrl,{method:"POST",headers:{
+  "Content-Type":"application/json",Origin:"https://untrusted.invalid",
+  Authorization:reviewCredentials
+ },body:JSON.stringify(reviewPayload)});
+ status(crossOrigin,403,"cross-origin reviewer action forbidden");
+ const linked=await fetch(reviewUrl,{method:"POST",headers:{
+  "Content-Type":"application/json",Origin:app,Authorization:reviewCredentials
+ },body:JSON.stringify(reviewPayload)});
+ status(linked,200,"authenticated QA reviewer links intake to curated listing");
+ assert.deepEqual(await linked.json(),{ok:true,status:"reviewed"});
+ const replay=await fetch(reviewUrl,{method:"POST",headers:{
+  "Content-Type":"application/json",Origin:app,Authorization:reviewCredentials
+ },body:JSON.stringify(reviewPayload)});
+ status(replay,409,"replayed QA review forbidden");
+ const audit=await rest("/rlg_business_intake_review_audit?select=application_id,old_status,new_status,reviewed_business_id,reviewed_by&application_id=eq."+intakeRows[0].id);
+ assert.equal(audit.length,1,"exactly one atomic reviewer audit row recorded");
+ assert.equal(audit[0].old_status,"new");
+ assert.equal(audit[0].new_status,"reviewed");
+ assert.equal(audit[0].reviewed_business_id,listingRows[0].id);
+ assert.equal(audit[0].reviewed_by,process.env.RLG_LOCAL_INTERNAL_USER);
+ console.log("[QA HTTP] PASS audited and replay-safe QA reviewer action");
  const reviewed=await rest("/business_intake_leads?select=id,status,reviewed_business_id&id=eq."+intakeRows[0].id);
  assert.equal(reviewed.length,1,"intake review record persisted");
  assert.equal(reviewed[0].status,"reviewed","intake review state recorded");

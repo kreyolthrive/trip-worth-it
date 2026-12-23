@@ -23,6 +23,15 @@ describe("isolated application-to-publication acceptance contract", () => {
     expect(journey).toContain('setTimeout(resolve,initialWait+25)');
   });
 
+  it("limits disposable applications without exposing whether a contact already applied", () => {
+    expect(fixture).toContain("create unique index rlg_intake_identity_unique_qa");
+    expect(fixture).toContain("pg_advisory_xact_lock");
+    expect(fixture).toContain("if recent_count >= 3 then");
+    expect(journey).toContain('status(repeat,202,"normalized duplicate intake safely acknowledged")');
+    expect(journey).toContain('status(fourth,429,"fourth same-contact application rate-limited")');
+    expect(journey).toContain('sameContactRows.length,3');
+  });
+
   it("audits reviewer decisions, rejects replay, and never publishes rejection candidates", () => {
     expect(journey).toContain('status(unauthReview,401,"unauthenticated review forbidden")');
     expect(journey).toContain('assert([403,404].includes(crossOrigin.status)');

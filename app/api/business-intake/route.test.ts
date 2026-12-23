@@ -89,6 +89,54 @@ describe("public business pilot intake safety", () => {
       .toBe("https://preview.example.test/rest/v1/business_intake_leads");
   });
 
+  it("acknowledges a local duplicate without leaking contact existence", async () => {
+    vi.stubEnv("SUPABASE_URL", "http://127.0.0.1:55442");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "x".repeat(48));
+    vi.stubEnv("RLG_LOCAL_POSTGREST_KEY", "x".repeat(48));
+    vi.stubEnv("RLG_LOCAL_POSTGREST_QA", "I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA");
+    vi.stubEnv("VERCEL", "");
+    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false, status: 409, json: async () => ({ code: "23505" }),
+    }));
+    const { POST } = await import("./route");
+    const response = await POST(post(good));
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ ok: true, status: "received_for_review" });
+  });
+
+  it("returns a retryable rejection for a local contact quota", async () => {
+    vi.stubEnv("SUPABASE_URL", "http://127.0.0.1:55442");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "x".repeat(48));
+    vi.stubEnv("RLG_LOCAL_POSTGREST_KEY", "x".repeat(48));
+    vi.stubEnv("RLG_LOCAL_POSTGREST_QA", "I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA");
+    vi.stubEnv("VERCEL", "");
+    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false, status: 400, json: async () => ({ code: "P0001" }),
+    }));
+    const { POST } = await import("./route");
+    const response = await POST(post(good));
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("3600");
+    expect(await response.json()).toEqual({ error: "Too many submissions. Please try again later." });
+  });
+
+  it("does not treat an unexpected storage failure as a duplicate", async () => {
+    vi.stubEnv("SUPABASE_URL", "http://127.0.0.1:55442");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "x".repeat(48));
+    vi.stubEnv("RLG_LOCAL_POSTGREST_KEY", "x".repeat(48));
+    vi.stubEnv("RLG_LOCAL_POSTGREST_QA", "I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA");
+    vi.stubEnv("VERCEL", "");
+    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false, status: 409, json: async () => ({ code: "42501" }),
+    }));
+    const { POST } = await import("./route");
+    const response = await POST(post(good));
+    expect(response.status).toBe(502);
+  });
+
   it("fails closed on unavailable storage", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("private test failure")));
     const { POST } = await import("./route");

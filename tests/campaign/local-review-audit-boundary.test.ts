@@ -10,7 +10,7 @@ describe("audited business decision pilot boundary", () => {
   it("refuses hosted review actions and cross-site writes", () => {
     expect(api).toContain('process.env.RLG_ENVIRONMENT === "preview"');
     expect(api).toContain("I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA");
-    expect(api).toContain('request.headers.get("origin") !== request.nextUrl.origin');
+    expect(api).toContain('request.headers.get("origin") !== new URL(request.url).origin');
     expect(api).toContain('status=eq.new');
     expect(page).toContain("QA review actions are unavailable outside disposable localhost.");
   });

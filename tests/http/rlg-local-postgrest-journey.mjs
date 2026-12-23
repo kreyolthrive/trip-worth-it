@@ -203,8 +203,8 @@ try{
   "Content-Type":"application/json",Origin:app,Authorization:reviewCredentials,
   "x-rlg-qa-operator-assertion":assertion
  },body:JSON.stringify(reviewPayload)});
- const forged=await tryIdentity("forged.invalid");
- status(forged,403,"forged operator assertion denied");
+ const forgedAssertion=await tryIdentity("forged.invalid");
+ status(forgedAssertion,403,"forged operator assertion denied");
  const expired=await tryIdentity(claim(operatorId,true));
  status(expired,403,"expired operator assertion denied");
  const wrongRole=await tryIdentity(claim(otherId));

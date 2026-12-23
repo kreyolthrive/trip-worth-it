@@ -29,3 +29,15 @@ The existing local QA review API remains a **shared Basic-auth test action** usi
 - Connect a real operator identity provider and test independent reviewer/approver roles, revoked sessions, unauthorized access, CSRF rejection, audit attribution, and absence of PII in unauthorized reports.
 
 This milestone accepts only the **auditor SQL privilege boundary** when the owner's Mac E2E passes. It does not approve real merchant handling or production QR placement. PR #11 remains draft and unmerged.
+
+## Owner Mac acceptance at cfd053a — local auditor permission boundary PASSED
+
+On December 22, the owner ran `npm run build` at `cfd053a`: **122/122 tests passed across 30 files**, zero lint errors and two previously known `<img>` optimization warnings. TypeScript and Next.js compilation passed, including all internal operator routes.
+
+The owner also completed `bash tests/http/run-local-postgrest-e2e.sh` successfully with disposable PostgreSQL 17, PostgREST and Next.js. Real SQL privilege checks under `SET ROLE rlg_qa_auditor` passed: permitted queue metadata SELECT, denied applicant owner/email/phone SELECT, denied intake UPDATE, denied reviewer audit SELECT. The existing synthetic intake deduplication and contact quota, private review/rejection with independent audit, publication gate, signed QR attribution, stale proof rejection and placement revocation all passed. Docker resources and temporary processes were removed.
+
+**Accepted milestone:** local least-privilege auditor role SQL boundary.
+
+**Still NO-GO for actual merchant applications:** the shared Basic-auth actor has not been replaced by independently verified human identities; the server review API still uses its server-only service_role in disposable QA; full historical migration replay and hosted RLS/grants/SSO remain unverified. No production authorization, merge, deployment, payouts or QR distribution is implied.
+
+The next implementation task is an identity-aware role authorization gate with a verified session and non-user-editable membership mapping. It must be tested first in a separate, disposable environment, not connected to hosted production.

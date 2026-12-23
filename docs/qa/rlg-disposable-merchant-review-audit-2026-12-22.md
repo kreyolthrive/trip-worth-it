@@ -52,3 +52,11 @@ Owner ran `npm run build` at `6fd4934`. The same three route unit tests returned
 The implementation still enforces a same-origin check. Investigation isolated a mismatch in the fabricated `NextRequest` test helper: the origin was hardcoded instead of based on its effective `req.url`, and browser fetch-site metadata was not explicitly represented. The updated test helper now derives the normal origin from `new URL(req.url).origin`, keeps a separate explicitly cross-site adversarial origin, and sets `sec-fetch-site` to `same-origin` or `cross-site` accordingly. The route's same-origin and remote-host restrictions are unchanged. The new tests have **not yet been run on the owner Mac**.
 
 Retest from the clean isolated checkout with `npm run test -- app/internal/api/business-reviews/route.test.ts` first, then `npm run build`, then `bash tests/http/run-local-postgrest-e2e.sh`. If the focused test still returns 403, do not weaken auth: inspect the constructed request URL/header values and server response in the local harness before further edits. No hosted work or release authorization.
+
+## Owner Mac at caac44c — 116/116 tests pass, HTTP review still denied
+
+Owner completed `npm run build`: **116/116 tests across 29 files**, 0 lint errors, 2 existing image warnings; TypeScript and Next build passed. In local Docker HTTP QA, anonymous reviewer 401 and cross-origin reviewer 403 with unchanged state passed. The expected authorized reviewer POST failed **403 rather than 200**. This is the only newly observed integration blocker; no full audited review or QR continuation was demonstrated on this run.
+
+New draft changes compare an exact loopback `Host: 127.0.0.1:<port>` with `Origin: http://127.0.0.1:<port>` instead of relying on Next's rewritten request URL. The local fixture now supplies the Host and Origin headers explicitly and the source-contract test checks both and the cross-site rejection. The route still requires disposable loopback PostgREST config, authenticated `/internal` proxy, and rejects cross-site requests.
+
+**This revision has not yet been built or E2E-verified by owner Mac.** A successful review is not presumed. Retest `npm run build` and then `bash tests/http/run-local-postgrest-e2e.sh`. Do not merge or deploy; hosted privilege and release gate remain NO-GO.

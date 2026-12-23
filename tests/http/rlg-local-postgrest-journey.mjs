@@ -108,6 +108,32 @@ try{
  assert.equal(intakeRows.length,1,"exactly one synthetic application stored");
  assert.equal(intakeRows[0].status,"new","intake status remains pending");
  assert.equal(intakeRows[0].consent_to_feature,true,"synthetic consent persisted");
+ const intakePost=async(name)=>fetch(app+"/api/business-intake",{
+  method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({
+   businessName:name,ownerName:"Local QA Reviewer",
+   email:"synthetic-only@example.test",category:"Care & Recovery",
+   description:"Disposable QA intake abuse protection test only.",
+   preferredCta:"Visit Website",consent:true
+  })
+ });
+ const repeat=await intakePost("  qa SYNTHETIC listing  ");
+ status(repeat,202,"normalized duplicate intake safely acknowledged");
+ assert.deepEqual(await repeat.json(),acknowledgement,"duplicate must have indistinguishable response");
+ const duplicateRows=await rest("/business_intake_leads?select=id&business_name=eq.QA%20synthetic%20listing");
+ assert.equal(duplicateRows.length,1,"normalized duplicate may not create another application");
+ const second=await intakePost("QA second independent location");
+ status(second,202,"second distinct application by same contact");
+ const third=await intakePost("QA third independent location");
+ status(third,202,"third distinct application by same contact");
+ const fourth=await intakePost("QA fourth independent location");
+ status(fourth,429,"fourth same-contact application rate-limited");
+ assert.equal(fourth.headers.get("retry-after"),"3600");
+ const overQuota=await rest("/business_intake_leads?select=id&business_name=eq.QA%20fourth%20independent%20location");
+ assert.equal(overQuota.length,0,"rate-limited application must not be stored");
+ const sameContactRows=await rest("/business_intake_leads?select=id&email=eq.synthetic-only%40example.test");
+ assert.equal(sameContactRows.length,3,"quota and duplicate guard preserve exactly three records");
+ console.log("[QA HTTP] PASS normalized dedupe and durable contact quota");
  const pendingOps=await ops();
  status(pendingOps,200,"operations snapshot after intake");
  const pendingOpsHtml=await pendingOps.text();

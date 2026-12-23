@@ -31,3 +31,16 @@ Previous accepted count 109/27; newly added 4 API tests, 2 source-boundary tests
 ## Explicit limits
 
 No live applications, hosted Supabase access, data schema migration, publication, Stripe, driver rewards or real passenger QR deployment was authorized or performed. The real operator review workflow still needs SSO/RBAC, stronger CSRF controls, rate limiting, durable reviewer identity, finalized audit design, least-privilege DB access, and real-device verification.
+
+## Owner Mac acceptance attempt at 8e3a4ee (December 22)
+
+Owner Mac ran `npm run build`: **113 passed, 3 failed (116 total, 29 files)**. The failures were confined to `app/internal/api/business-reviews/route.test.ts`; same-origin requests returned HTTP 403 instead of reaching validation/recording, because the handler compared the Origin header to `request.nextUrl.origin`, which can be normalized differently in the test harness. Lint and Next build did not run after Vitest failed.
+
+The owner also ran the disposable E2E directly. PostgreSQL fixture and migrations applied, application submission and private operations access passed. The run stopped on a cross-origin reviewer POST: **HTTP 404 rather than the expected 403**. Since Next.js can reject cross-origin requests before executing the route, the test now accepts *only 403 or 404* **AND verifies the pending application and audit table were not changed**. This is an explicit security-state assertion, not blanket acceptance of 404.
+
+Draft corrections:
+- `app/internal/api/business-reviews/route.ts` now compares submitted Origin with `new URL(request.url).origin`, while preserving the same-origin requirement and all other validations.
+- `tests/http/rlg-local-postgrest-journey.mjs` checks 403/404 plus unchanged application and zero audit records.
+- Source contract tests updated for the revised check and rejection semantics.
+
+**These new commits have not been rerun on the owner Mac yet**. Build and E2E remain pending; do not mark the audited review workflow accepted or production ready. No hosted changes were made.

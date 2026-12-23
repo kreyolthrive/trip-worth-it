@@ -53,7 +53,7 @@ create table public.business_intake_leads (
  logo_or_image_url text, notes text,
  consent_to_feature boolean not null default false,
  source text not null, reviewed_business_id uuid references public.rlg_businesses(id),
- reviewed_by text, review_reason text,
+ reviewed_by text, reviewer_id uuid references public.rlg_operator_memberships(operator_id), review_reason text,
  status text not null default 'new'
    check (status in ('new', 'reviewed', 'rejected')),
  created_at timestamptz not null default now()
@@ -112,8 +112,20 @@ create policy rlg_qa_auditor_read_queue on public.business_intake_leads
  for select to rlg_qa_auditor using (true);
 revoke all on public.business_intake_leads from public, anon, authenticated;
 grant select, insert on public.business_intake_leads to service_role;
-grant update (status, reviewed_business_id, reviewed_by, review_reason)
+grant update (status, reviewed_business_id, reviewer_id, review_reason)
  on public.business_intake_leads to service_role;
+
+-- Disposable operator memberships: only service_role may query/write these.
+-- Role strings are never accepted from the review caller.
+create table public.rlg_operator_memberships (
+ operator_id uuid primary key,
+ role text not null check (role in ('auditor','reviewer','approver')),
+ active boolean not null default true,
+ updated_at timestamptz not null default now()
+);
+alter table public.rlg_operator_memberships enable row level security;
+revoke all on public.rlg_operator_memberships from public, anon, authenticated, rlg_qa_auditor;
+grant select, insert, update (role, active, updated_at) on public.rlg_operator_memberships to service_role;
 
 -- Atomic, append-only QA reviewer decisions. No real operator identity is
 -- authenticated here: reviewed_by is a test actor label and not SSO proof.
@@ -124,6 +136,7 @@ create table public.rlg_business_intake_review_audit (
  new_status text not null,
  reviewed_business_id uuid references public.rlg_businesses(id),
  reviewed_by text not null,
+ reviewer_id uuid not null references public.rlg_operator_memberships(operator_id),
  review_reason text not null,
  created_at timestamptz not null default clock_timestamp()
 );
@@ -141,6 +154,8 @@ begin
  end if;
  if old.status <> 'new' or new.status not in ('reviewed', 'rejected')
     or length(trim(coalesce(new.reviewed_by, ''))) < 3
+    or new.reviewer_id is null
+    or not exists (select 1 from public.rlg_operator_memberships m where m.operator_id = new.reviewer_id and m.role = 'reviewer' and m.active)
     or length(trim(coalesce(new.review_reason, ''))) < 8
     or length(new.review_reason) > 500
     or (new.status = 'reviewed' and new.reviewed_business_id is null)
@@ -149,9 +164,9 @@ begin
  end if;
  insert into public.rlg_business_intake_review_audit(
     application_id, old_status, new_status, reviewed_business_id,
-    reviewed_by, review_reason)
+    reviewed_by, reviewer_id, review_reason)
  values (new.id, old.status, new.status, new.reviewed_business_id,
-    new.reviewed_by, new.review_reason);
+    new.reviewed_by, new.reviewer_id, new.review_reason);
  return new;
 end;
 $review$;

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { verifyLocalQaOperatorAssertion } from "@/lib/rlgLocalOperatorAssertion";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -51,21 +52,40 @@ export async function POST(request: NextRequest) {
   const businessId = body.businessId;
   const action = body.action;
   const reason = body.reason;
-  const actor = process.env.RLG_INTERNAL_USERNAME?.trim();
+  const actor = verifyLocalQaOperatorAssertion(
+    request.headers.get("x-rlg-qa-operator-assertion"),
+    process.env.RLG_LOCAL_OPERATOR_ASSERTION_KEY
+  );
+  if (!actor) return respond(403, "Verified QA operator assertion required");
   if (typeof applicationId !== "string" || !UUID.test(applicationId) ||
       !["review", "reject"].includes(String(action)) ||
       typeof reason !== "string" || reason.trim().length < 8 ||
       reason.trim().length > 500 ||
-      !actor || actor.length < 3 || actor.length > 100 ||
       (action === "review" && (typeof businessId !== "string" || !UUID.test(businessId))) ||
       (action === "reject" && businessId !== null)) {
     return respond(400, "Invalid reviewer decision parameters");
   }
+  // Recheck a protected, server-only membership record on every operation.
+  // A signed assertion proves test identity, NOT authorization; a revoked or
+  // wrong-role identity is denied. The DB trigger enforces this again in the
+  // atomic update to reject a membership revoked between check and write.
+  const authHeaders = { apikey: key!, Authorization: "Bearer " + key! };
+  try {
+    const membership = await fetch(base! + "/rlg_operator_memberships?select=operator_id,role,active&operator_id=eq." + actor + "&limit=1", {
+      headers: authHeaders, cache: "no-store", signal: AbortSignal.timeout(5000),
+    });
+    if (!membership.ok) return respond(503, "QA membership unavailable");
+    const members: unknown = await membership.json();
+    if (!Array.isArray(members) || members.length !== 1 ||
+        members[0]?.operator_id !== actor || members[0]?.role !== "reviewer" ||
+        members[0]?.active !== true) return respond(403, "Reviewer membership required");
+  } catch { return respond(503, "QA membership unavailable"); }
   const url = base! + "/business_intake_leads?id=eq." + encodeURIComponent(applicationId) + "&status=eq.new";
   const record = {
     status: action === "review" ? "reviewed" : "rejected",
     reviewed_business_id: action === "review" ? businessId : null,
     reviewed_by: actor,
+    reviewer_id: actor,
     review_reason: reason.trim(),
   };
   try {

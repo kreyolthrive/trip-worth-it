@@ -16,6 +16,18 @@ describe("audited business decision pilot boundary", () => {
     expect(api).toContain('status=eq.new');
     expect(page).toContain("QA review actions are unavailable outside disposable localhost.");
   });
+  it("requires per-request signed QA identity and active protected membership", () => {
+    expect(api).toContain("verifyLocalQaOperatorAssertion(");
+    expect(api).toContain('request.headers.get("x-rlg-qa-operator-assertion")');
+    expect(api).toContain("/rlg_operator_memberships?select=operator_id,role,active");
+    expect(api).toContain('members[0]?.role !== "reviewer"');
+    expect(api).toContain('members[0]?.active !== true');
+    expect(fixture).toContain("create table public.rlg_operator_memberships");
+    expect(fixture).toContain("reviewer_id uuid not null references public.rlg_operator_memberships");
+    expect(fixture).toContain("new.reviewer_id is null");
+    expect(page).toContain("Browser manual review is disabled");
+  });
+
   it("makes decisions single-transition, server-audited, without automatic publication", () => {
     expect(fixture).toContain("create table public.rlg_business_intake_review_audit");
     expect(fixture).toContain("before update on public.business_intake_leads");

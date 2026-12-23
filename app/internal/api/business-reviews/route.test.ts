@@ -5,12 +5,16 @@ const id = "11111111-1111-4111-8111-111111111111";
 const business = "44444444-4444-4444-8444-444444444444";
 const body = { action: "review", applicationId: id, businessId: business, reason: "Verified synthetic business details" };
 
-function request(value: unknown, origin = "http://127.0.0.1:3000") {
-  return new NextRequest("http://127.0.0.1:3000/internal/api/business-reviews", {
+function request(value: unknown, origin?: string) {
+  const req = new NextRequest("http://127.0.0.1:3000/internal/api/business-reviews", {
     method: "POST",
-    headers: { "content-type": "application/json", origin },
+    headers: { "content-type": "application/json" },
     body: JSON.stringify(value),
   });
+  // Match the effective URL NextRequest exposes to the route. Never accept
+  // arbitrary caller origins: explicit mismatches remain covered separately.
+  req.headers.set("origin", origin ?? new URL(req.url).origin);
+  return req;
 }
 
 describe("disposable local merchant review endpoint", () => {

@@ -60,3 +60,25 @@ Owner completed `npm run build`: **116/116 tests across 29 files**, 0 lint error
 New draft changes compare an exact loopback `Host: 127.0.0.1:<port>` with `Origin: http://127.0.0.1:<port>` instead of relying on Next's rewritten request URL. The local fixture now supplies the Host and Origin headers explicitly and the source-contract test checks both and the cross-site rejection. The route still requires disposable loopback PostgREST config, authenticated `/internal` proxy, and rejects cross-site requests.
 
 **This revision has not yet been built or E2E-verified by owner Mac.** A successful review is not presumed. Retest `npm run build` and then `bash tests/http/run-local-postgrest-e2e.sh`. Do not merge or deploy; hosted privilege and release gate remain NO-GO.
+
+## Owner Mac final local acceptance at 3729bf0 — PASSED
+
+The owner executed `npm run build` on the detached checkout at `3729bf0`. **116/116 Vitest tests passed across 29 files**, including all four focused business-review tests. ESLint reported zero errors and two preexisting mobile-image warnings. TypeScript and Next.js compiled successfully and generated 18/18 static pages; the merchant review API and local QA review screen both appear in the dynamic route manifest.
+
+The same checkout completed `bash tests/http/run-local-postgrest-e2e.sh` successfully with disposable PostgreSQL 17, PostgREST and local Next.js. Independently observed:
+- Anonymous operator 401, invalid operator 401; authorized operations 200.
+- Public synthetic intake 202, private review queue displays pending status without owner contact details.
+- Anonymous review POST 401; cross-origin review POST 403 and **no mutation**.
+- Authorized reviewer POST 200, replay 409, **one atomic review audit record**.
+- Separate rejection POST 200, **one rejection audit record**, no listing created.
+- Approval evidence separately unlocks listing publication; the review itself does not automatically approve it.
+- QR scan 303, secure signed HttpOnly cookie, scan and outbound deduplication, merchant withdrawal/reapproval, driver reassignment, stale proof rejection and placement revocation all passed.
+- Disposable processes, Docker containers and network were removed after the run.
+
+**Milestone accepted:** complete synthetic application-to-review-to-publication-to-QR journey with audited review and rejection in the isolated local environment.
+
+**Not accepted:** production/hosted migration replay, SSO/RBAC, least-privilege permissions, rate limits, real merchant consent and identity verification, real vehicle display testing, monetary rewards/commissions, live passenger QR launch. PR #11 remains draft, NO-GO for production.
+
+## Next practical pilot-readiness gate
+
+Before processing 10 actual business applications: harden duplicate public intake and abuse rate limits; design real authenticated reviewer identity and least-privilege permissions; verify a clean migration replay on an isolated database. Before recruiting drivers into physical deployment, confirm safe removable display, driver consent and pilot terms and independent QR security approval. Recruitment interest collection may proceed separately without implying enrollment or payouts.

@@ -90,6 +90,41 @@ apply supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql
 apply supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql
 apply docs/qa/rlg-publication-latest-review-local-patch.sql
 
+# Real SQL grants/RLS probe, not a source-text assertion. This deliberate
+# non-login role may read queue metadata but cannot see owner contact data,
+# edit applications, or inspect the immutable reviewer audit table.
+AUDITOR_PROBE="$(docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc "
+set role rlg_qa_auditor;
+select
+ (select rolcanlogin = false and rolbypassrls = false from pg_roles where rolname = current_user)
+ and (select count(*) = 0 from public.business_intake_leads)
+ and has_column_privilege(current_user, 'public.business_intake_leads', 'business_name', 'SELECT')
+ and not has_column_privilege(current_user, 'public.business_intake_leads', 'owner_name', 'SELECT')
+ and not has_column_privilege(current_user, 'public.business_intake_leads', 'email', 'SELECT')
+ and not has_column_privilege(current_user, 'public.business_intake_leads', 'phone', 'SELECT')
+ and not has_table_privilege(current_user, 'public.business_intake_leads', 'INSERT')
+ and not has_table_privilege(current_user, 'public.business_intake_leads', 'UPDATE')
+ and not has_table_privilege(current_user, 'public.business_intake_leads', 'DELETE')
+ and not has_table_privilege(current_user, 'public.rlg_business_intake_review_audit', 'SELECT');
+")"
+if [[ "$AUDITOR_PROBE" != "t" ]]; then
+ echo "[E2E] FAIL isolated auditor role privilege or RLS proof" >&2
+ exit 1
+fi
+if docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc  "set role rlg_qa_auditor; select owner_name from public.business_intake_leads limit 1;"  > "$TMP/auditor-private-check.log" 2>&1; then
+ echo "[E2E] FAIL auditor was able to select applicant owner name" >&2
+ exit 1
+fi
+if docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc  "set role rlg_qa_auditor; update public.business_intake_leads set status='reviewed' where false;"  > "$TMP/auditor-write-check.log" 2>&1; then
+ echo "[E2E] FAIL auditor was able to issue application UPDATE" >&2
+ exit 1
+fi
+if docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc  "set role rlg_qa_auditor; select id from public.rlg_business_intake_review_audit limit 1;"  > "$TMP/auditor-audit-check.log" 2>&1; then
+ echo "[E2E] FAIL auditor was able to inspect reviewer audit" >&2
+ exit 1
+fi
+echo "[E2E] PASS local auditor role metadata access, private-field denial and no mutation grants"
+
 # Synthetic QA fixtures only. No real drivers, user accounts or merchants.
 docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa <<'SQL' > "$TMP/fixtures.log"
 insert into public.drivers(id,driver_slug,city,status)

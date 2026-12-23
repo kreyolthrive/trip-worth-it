@@ -33,3 +33,11 @@ bash tests/http/run-local-postgrest-e2e.sh
 ```
 
 Expect **128 tests across 31 test files** (prior 122/30; 2 new API tests, 3 assertion tests, 1 boundary contract test) and a passing HTTP E2E with explicit identity/role/revocation checks. These results are **not yet verified**. If failure, inspect before advancing. PR remains draft and unmerged, and no hosted database was modified.
+
+## Owner acceptance attempt — build passed, reviewer PATCH blocked
+
+At `781d924` the owner Mac passed `node --check`, **128/128 Vitest tests across 31 files**, lint (zero errors, two preexisting `<img>` warnings), TypeScript and Next.js build. The disposable HTTP integration passed anonymized intake, dedupe/quota, unauthorized and cross-origin denials, forged/expired assertion rejection, auditor-role rejection, and revoked membership rejection. The test then stopped because authorized reviewer POST returned **HTTP 409 instead of 200**.
+
+The fixture explicitly granted service_role column-level UPDATE on `status`, `reviewed_business_id`, `reviewer_id` and `review_reason`, but the API additionally patches `reviewed_by`. That column was omitted from the grant during the identity iteration, resulting in a likely PostgREST permission rejection. Draft fix restores precisely that column to the **service_role-only** UPDATE grant, while leaving all `anon`, `authenticated` and auditor grants unchanged. The E2E runner now checks all five reviewer PATCH column privileges under `service_role` before booting Next, and a source guard protects the grant.
+
+**Not yet independently retested:** owner must rerun build and disposable HTTP integration. Do not claim full identity-linked decision audit, merchant publication, or QR continuation acceptance on this attempted run. Hosted authentication and migration replay remain NO-GO.

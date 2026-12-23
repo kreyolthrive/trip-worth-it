@@ -194,6 +194,28 @@ export async function POST(request: Request) {
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) {
+      // PostgREST emits 23505 for the isolated unique business/contact key.
+      // A duplicate gets the same acknowledgment so the API cannot be used
+      // to determine whether a business or contact already applied.
+      // Treat only these explicit database codes specially, never arbitrary
+      // conflicts or failures.
+      if (localQa && (response.status === 409 || response.status === 400)) {
+        let code = "";
+        try {
+          const errorBody: unknown = await response.json();
+          if (errorBody && typeof errorBody === "object" && "code" in errorBody &&
+              typeof errorBody.code === "string") code = errorBody.code;
+        } catch { /* fail closed for invalid storage errors */ }
+        if (code === "23505" && response.status === 409) {
+          return NextResponse.json({ ok: true, status: "received_for_review" }, { status: 202 });
+        }
+        if (code === "P0001" && response.status === 400) {
+          return NextResponse.json(
+            { error: "Too many submissions. Please try again later." },
+            { status: 429, headers: { "Retry-After": "3600" } }
+          );
+        }
+      }
       console.error("[business-intake] storage rejected submission", response.status);
       return NextResponse.json({ error: "Submission could not be saved." }, { status: 502 });
     }

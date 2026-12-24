@@ -317,19 +317,26 @@ export async function POST(request: Request) {
     const canonicalCategory =
       business?.category ?? category;
 
+    // Temporary pilot safety mode: no verified financial referral or driver
+    // attribution may be created from a public lead submission by default.
+    // The historical RPC only avoids creating a referral if business_id is
+    // NULL. Preserve the canonical business slug/name for customer follow-up.
+    const financialProcessingEnabled =
+      process.env.RLG_FINANCIAL_OPERATIONS_ENABLED === "true";
+
     const rpcPayload = {
       p_submission_token: submissionToken,
-      p_attribution_token: attributionToken,
+      p_attribution_token: financialProcessingEnabled ? attributionToken : null,
 
-      p_business_id: business?.id ?? null,
-      p_driver_id: driver?.id ?? null,
+      p_business_id: financialProcessingEnabled ? (business?.id ?? null) : null,
+      p_driver_id: financialProcessingEnabled ? (driver?.id ?? null) : null,
 
       p_business_slug: canonicalBusinessSlug,
       p_business_name: canonicalBusinessName,
       p_category: canonicalCategory,
 
       p_driver_slug:
-        driver?.driver_slug ?? null,
+        financialProcessingEnabled ? (driver?.driver_slug ?? null) : null,
 
       p_customer_name: customerName,
       p_customer_phone: customerPhone,
@@ -400,9 +407,6 @@ export async function POST(request: Request) {
     // A successful inquiry must not silently become a commission, transaction,
     // or driver-reward event before independent financial-release approval.
     // Retain lead persistence as a separate, non-billable customer operation.
-    const financialProcessingEnabled =
-      process.env.RLG_FINANCIAL_OPERATIONS_ENABLED === "true";
-
     if (!financialProcessingEnabled) {
       return Response.json({
         ok: true,

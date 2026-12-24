@@ -396,6 +396,24 @@ export async function POST(request: Request) {
       );
     }
 
+    // Financial side effects are disabled by default during the pilot security gate.
+    // A successful inquiry must not silently become a commission, transaction,
+    // or driver-reward event before independent financial-release approval.
+    // Retain lead persistence as a separate, non-billable customer operation.
+    const financialProcessingEnabled =
+      process.env.RLG_FINANCIAL_OPERATIONS_ENABLED === "true";
+
+    if (!financialProcessingEnabled) {
+      return Response.json({
+        ok: true,
+        mode: "supabase",
+        leadId: result.lead_id,
+        attributed: false,
+        replayed: result.replayed,
+        financialProcessing: "disabled",
+      });
+    }
+
     /*
      * Lead persistence is the customer-facing transaction boundary.
      *

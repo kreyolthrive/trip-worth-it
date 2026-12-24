@@ -161,6 +161,16 @@ export async function POST(request: Request) {
     );
     const metadata = cleanMetadata(body.metadata);
 
+    // Public clicks cannot establish financial authority. Keep legacy
+    // referral/monetization RPC disabled by default in EVERY environment.
+    // Production is not an implicit exception to the pilot financial gate.
+    if (process.env.RLG_FINANCIAL_OPERATIONS_ENABLED !== "true") {
+      return NextResponse.json({
+        ok: true, recorded: false, attributionToken: null,
+        reason: "financial_attribution_disabled",
+      }, { status: 202 });
+    }
+
     // The legacy RPC can create referrals and monetization events. Do not call it
     // in the free placement preview; a client click is not a paid conversion.
     if (process.env.RLG_ENVIRONMENT === "preview" && process.env.VERCEL_ENV !== "production") {

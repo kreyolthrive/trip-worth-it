@@ -47,3 +47,11 @@ npm run build
 Expected full unit count **144 tests across 37 files** (previous 142/36, plus 2 new tests). The role audit should show role usage but must report **NO-GO**. **Do not rerun a costly full Docker replay expecting it to pass**: the known role gap remains until proper local Supabase infrastructure is available.
 
 PR #11 remains draft and unmerged. No hosted Supabase access, live passenger QR distribution, merchant billing, commission settlement or driver reward activation was performed.
+
+## Owner Mac acceptance — commit 862d5f5
+
+The owner ran `node tests/db/audit-historical-platform-roles.mjs` on branch head `862d5f5`. The offline report detected all three platform-managed roles (`anon`, `authenticated`, `service_role`) referenced by seven of eight historical migrations, including role-specific execution permissions in the August 21 atomic referral RPC. It explicitly reported `verifiedFullStack: false` and `release: NO-GO`.
+
+The owner also ran `npm run build`: **144/144 tests across 37 files passed**, zero lint errors (two existing `<img>` warnings), Next.js 16.5.3 compiled, TypeScript passed and 18 static pages generated. **Accepted:** role inventory and full build at `862d5f5`. **Unverified:** independent full Supabase stack replay, final hosted privilege/RLS checks, real operator login, production release. The `pnpm-lock.yaml` in the local checkout remains untracked and should not be committed to the npm-based repository.
+
+The next milestone must use a disposable unlinked Supabase local stack with separate configuration and verified actual managed roles, not synthetic ROLE grants on vanilla PostgreSQL. Do not run hosted migrations or link production.

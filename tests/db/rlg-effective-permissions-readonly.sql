@@ -34,7 +34,9 @@ FROM pg_policies WHERE schemaname='public' ORDER BY tablename,policyname;
 \echo '=== SECURITY DEFINER functions and effective EXECUTE privileges ==='
 SELECT p.proname, pg_get_function_identity_arguments(p.oid) AS signature,
        p.prosecdef AS security_definer,
-       has_function_privilege('PUBLIC',p.oid,'EXECUTE') AS public_execute,
+       EXISTS (SELECT 1
+         FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl
+         WHERE acl.grantee=0 AND acl.privilege_type='EXECUTE') AS public_execute,
        has_function_privilege('anon',p.oid,'EXECUTE') AS anon_execute,
        has_function_privilege('authenticated',p.oid,'EXECUTE') AS authenticated_execute,
        has_function_privilege('service_role',p.oid,'EXECUTE') AS service_execute

@@ -62,7 +62,7 @@ function_privileges AS (
 ),
 default_privileges AS (
  SELECT 'BROAD_DEFAULT_GRANT'::text AS issue,
-        (coalesce(n.nspname,'<global>')||':'||d.defaclobjtype||':'||owner.rolname)::text AS object_name,
+        (coalesce(n.nspname,'<global>')||':'||d.defaclobjtype::text||':'||owner.rolname)::text AS object_name,
         grantee.rolname::text AS principal
  FROM pg_default_acl d JOIN pg_roles owner ON owner.oid=d.defaclrole
  LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace

@@ -62,7 +62,8 @@ function_privileges AS (
 ),
 default_privileges AS (
  SELECT 'BROAD_DEFAULT_GRANT'::text AS issue,
-        (coalesce(n.nspname,'<global>')||':'||d.defaclobjtype::text||':'||owner.rolname)::text AS object_name,
+        (coalesce(n.nspname,'<global>')||':'||d.defaclobjtype::text||':'||owner.rolname
+          ||' [privileges: '||string_agg(DISTINCT a.privilege_type, ', ' ORDER BY a.privilege_type)||']')::text AS object_name,
         grantee.rolname::text AS principal
  FROM pg_default_acl d JOIN pg_roles owner ON owner.oid=d.defaclrole
  LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace
@@ -70,6 +71,7 @@ default_privileges AS (
  JOIN pg_roles grantee ON grantee.oid=a.grantee
  WHERE (n.nspname='public' OR d.defaclnamespace=0)
    AND grantee.rolname IN ('anon','authenticated')
+ GROUP BY n.nspname,d.defaclobjtype,owner.rolname,grantee.rolname
 ),
 findings AS (
  SELECT * FROM rls_missing UNION ALL

@@ -13,6 +13,8 @@ for file in tests/db/rlg-pr10-local-fixture.sql \
   tests/http/rlg-local-postgrest-journey.mjs \
   docs/qa/rlg-publication-latest-review-local-patch.sql \
   docs/qa/rlg-discovery-feedback-local-patch.sql \
+  docs/qa/rlg-merchant-checkin-local-patch.sql \
+  tests/db/rlg-merchant-checkin-readback.sql \
   tests/db/rlg-local-postgrest-readback.sql; do
  test -f "$file" || { echo "[E2E] Missing $file" >&2; exit 2; }
 done
@@ -92,6 +94,18 @@ apply supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql
 apply supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql
 apply docs/qa/rlg-publication-latest-review-local-patch.sql
 apply docs/qa/rlg-discovery-feedback-local-patch.sql
+apply docs/qa/rlg-merchant-checkin-local-patch.sql
+MERCHANT_TOKEN="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64url"))')"
+DUP_TOKEN="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64url"))')"
+REVOKED_TOKEN="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64url"))')"
+merchant_hash(){ node -e 'process.stdout.write(require("node:crypto").createHash("sha256").update("rlg-merchant-checkin-v1:"+process.argv[1]).digest("hex"))' "$1"; }
+docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa \
+ -v run="$QA_RUN_ID" -v main_hash="$(merchant_hash "$MERCHANT_TOKEN")" -v dup_hash="$(merchant_hash "$DUP_TOKEN")" -v revoked_hash="$(merchant_hash "$REVOKED_TOKEN")" <<'SQL' > "$TMP/merchant-grants.log"
+insert into public.rlg_merchant_checkin_grants_qa(test_run_id,business_slug,week_start,token_hash,expires_at,revoked_at)
+select :'run'::uuid,'the-compere-touch',date_trunc('week',statement_timestamp() at time zone 'UTC')::date-7,token_hash,statement_timestamp()+interval '1 day',revoked_at
+from (values (:'main_hash',null::timestamptz),(:'dup_hash',null::timestamptz),(:'revoked_hash',statement_timestamp())) x(token_hash,revoked_at);
+SQL
+
 
 # Feedback is a separate QA-only table; anonymous clients and authenticated users cannot access it.
 FEEDBACK_GRANTS="$(docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc "
@@ -241,6 +255,7 @@ RLG_LOCAL_APP_BASE="http://127.0.0.1:$APP_PORT" \
  RLG_LOCAL_JWT="$JWT" RLG_LOCAL_QA_RUN_ID="$QA_RUN_ID" \
  RLG_LOCAL_INTERNAL_USER="$INTERNAL_USER" RLG_LOCAL_INTERNAL_PASS="$INTERNAL_PASS" \
  RLG_LOCAL_OPERATOR_ASSERTION_KEY="$OPERATOR_ASSERTION_KEY" \
+ RLG_LOCAL_MERCHANT_TOKEN="$MERCHANT_TOKEN" RLG_LOCAL_MERCHANT_DUP_TOKEN="$DUP_TOKEN" RLG_LOCAL_MERCHANT_REVOKED_TOKEN="$REVOKED_TOKEN" \
  node tests/http/rlg-local-postgrest-journey.mjs || { echo "[E2E] Next server last messages:" >&2; tail -n 25 "$TMP/next.log" >&2; exit 1; }
 # A separate direct SQL connection, not the application or PostgREST, verifies
 # the actual persisted rows and terminal lifecycle before disposing of the DB.
@@ -252,5 +267,10 @@ if [[ "$READBACK" != "$EXPECTED_READBACK" ]]; then
  exit 1
 fi
 echo "[E2E] PASS independent PostgreSQL readback (7/7 assertions)"
+MERCHANT_READBACK="$(docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 -v qa_run_id="$QA_RUN_ID" -U postgres -d rlg_pr10_qa -Atq < tests/db/rlg-merchant-checkin-readback.sql)"
+printf '%s\n' "$MERCHANT_READBACK" | sed 's/^/[E2E SQL] /'
+[[ "$MERCHANT_READBACK" == "$(printf '%s\n' merchant_answers=PASS merchant_permissions=PASS)" ]] || { echo "[E2E] FAIL merchant evidence readback" >&2; exit 1; }
+echo "[E2E] PASS merchant evidence readback (2/2 assertions)"
 echo "[E2E] PASS disposable local positive-path QR integration"
 echo "[E2E] NOT VERIFIED: complete historical Supabase migrations, hosted auth/RLS, SSO HTTPS, real passengers"
+

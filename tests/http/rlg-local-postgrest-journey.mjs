@@ -347,6 +347,36 @@ try{
  assert(approvedHtml.includes("Independent public listing"),
    "unclaimed public discovery must remain available");
  console.log("[QA HTTP] PASS approved merchant label and independent discovery");
+ const merchantToken=process.env.RLG_LOCAL_MERCHANT_TOKEN;
+ const duplicateToken=process.env.RLG_LOCAL_MERCHANT_DUP_TOKEN;
+ const revokedMerchantToken=process.env.RLG_LOCAL_MERCHANT_REVOKED_TOKEN;
+ assert(merchantToken&&duplicateToken&&revokedMerchantToken,"synthetic invitations required");
+ const checkin=(token,body={action:"inspect"},origin=app)=>fetch(app+"/api/merchant-check-in",{method:"POST",headers:{"Content-Type":"application/json",Origin:origin,Authorization:"Bearer "+token},body:JSON.stringify(body),redirect:"manual"});
+ const merchantAnswers={mentions:3,visits:2,inquiries:null,satisfaction:4,continueIntent:"yes",subscribeIntent:"maybe"};
+ const merchantSubmit={action:"submit",answers:merchantAnswers};
+ status(await checkin(randomBytes(32).toString("base64url")),403,"unknown merchant invitation denied");
+ status(await checkin(revokedMerchantToken),403,"revoked invitation denied");
+ status(await checkin(merchantToken,{action:"inspect"},"https://invalid.example"),403,"cross-origin merchant check-in denied");
+ status(await checkin(merchantToken,{...merchantSubmit,businessSlug:"another-business"}),400,"merchant scope injection denied");
+ status(await checkin(merchantToken),200,"approved merchant invitation inspected");
+ const simultaneousMerchant=await Promise.all([checkin(merchantToken,merchantSubmit),checkin(duplicateToken,merchantSubmit)]);
+ assert.deepEqual(simultaneousMerchant.map(r=>r.status).sort(),[201,409],"exactly one weekly submission across invitations");
+ status(await checkin(merchantToken,merchantSubmit),409,"duplicate merchant week denied");
+ const merchantReportUrl=app+"/internal/merchant-check-ins?business="+business;
+ const merchantCsvUrl=app+"/internal/api/merchant-check-ins?business="+business;
+ assert.notEqual((await fetch(merchantCsvUrl,{redirect:"manual"})).status,200,"anonymous merchant CSV denied");
+ const merchantReport=await fetch(merchantReportUrl,{headers:{Authorization:reviewCredentials},redirect:"manual"});
+ status(merchantReport,200,"operator merchant weekly report");
+ const merchantHtml=(await merchantReport.text()).replace(/<!--[^]*?-->/g,"");
+ assert(merchantHtml.includes("Satisfaction: 4.0 / 5")&&merchantHtml.includes("1 yes")&&merchantHtml.includes("1 maybe"),"merchant survey separate denominators");
+ const merchantExport=await fetch(merchantCsvUrl,{headers:{Authorization:reviewCredentials},redirect:"manual"});
+ status(merchantExport,200,"operator merchant weekly CSV");
+ const merchantCsv=await merchantExport.text();
+ assert(merchantCsv.includes('"mentions","3","1"')&&merchantCsv.includes('"visits","2","1"')&&merchantCsv.includes('"inquiries","No answers","0"')&&!merchantCsv.includes(merchantToken)&&!merchantCsv.includes(runId),"merchant CSV keeps evidence distinct and excludes credentials");
+ for(const table of ["rlg_merchant_checkin_grants_qa","rlg_merchant_checkins_qa"]){
+  assert.notEqual((await fetch(api+"/"+table,{redirect:"manual"})).status,200,"anonymous merchant data denied");
+ }
+ console.log("[QA HTTP] PASS merchant grants, concurrency, separate counts, survey report and CSV");
  const issued=await rpc("issue",null,driverA,hash);
  assert(issued.placementId&&issued.assignmentId,"QA RPC did not return placement assignment");
  const placementId=issued.placementId, assignmentA=issued.assignmentId;
@@ -444,6 +474,8 @@ try{
    "public directory must remain useful when approval is withdrawn");
  console.log("[QA HTTP] PASS revoked merchant partner claim removed");
  status(await fetch(impactCsvUrl,{redirect:"manual",headers:{Authorization:reviewCredentials}}),404,"withdrawn business impact export denied");
+ status(await checkin(merchantToken),403,"withdrawn merchant check-in denied");
+ status(await fetch(merchantCsvUrl,{redirect:"manual",headers:{Authorization:reviewCredentials}}),404,"withdrawn merchant weekly export denied");
  const revokedRows=await rest("/rlg_public_verified_businesses?select=id&slug=eq."+business);
  assert.equal(revokedRows.length,0,"revoked business must disappear from service publication view");
  // Use a brand-new idempotency key: reusing the old cookie click would only
@@ -560,4 +592,5 @@ try{
  console.error("[QA HTTP] FAIL "+(e instanceof Error?e.message:String(e)));
  process.exitCode=1;
 }
+
 

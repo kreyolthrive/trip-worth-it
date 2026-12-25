@@ -33,6 +33,7 @@ export default async function MerchantImpactPage({searchParams}:{searchParams:Pr
           <div className="rounded-xl bg-slate-50 p-4"><p className="text-sm">Would visit or contact</p><p className="mt-2 text-2xl font-black">{responseRate(evidence.report.intentYes,evidence.report.intentAnswered)}</p><p className="text-sm">{`${evidence.report.intentYes} of ${evidence.report.intentAnswered} answered · ${evidence.report.intentMaybe} maybe`}</p></div>
         </div>
         <a className="inline-block rounded-xl bg-cyan-700 px-5 py-3 font-bold text-white" href={"/internal/api/merchant-impact?business="+encodeURIComponent(evidence.merchant.slug)}>Download current 30-day QA report (CSV)</a>
+        <a className="block font-semibold underline" href={"/internal/merchant-check-ins?business="+encodeURIComponent(evidence.merchant.slug)}>View separately collected merchant weekly evidence</a>
         <p className="text-xs text-slate-600">The download refreshes the reporting window at export time.</p>
       </section>}
       <section className="rounded-[2rem] border bg-white p-5"><h2 className="text-lg font-bold">Evidence not collected in this report</h2><ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-700">{pendingImpactMetrics.map(metric=><li key={metric}>{metric}</li>)}</ul></section>
@@ -40,3 +41,4 @@ export default async function MerchantImpactPage({searchParams}:{searchParams:Pr
     </div>
   </main>;
 }
+

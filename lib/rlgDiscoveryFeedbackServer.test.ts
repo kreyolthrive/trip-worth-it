@@ -1,6 +1,6 @@
 import {afterEach,describe,expect,it,vi} from "vitest";
 import {readDiscoveryFeedbackSummary} from "./rlgDiscoveryFeedbackServer";
-const config={url:"http://127.0.0.1:4000",key:"qa",runId:"11111111-2222-4333-8444-555555555555",signingKey:"qa"};
+const config={origin:"http://127.0.0.1:3000",url:"http://127.0.0.1:4000",key:"qa",runId:"11111111-2222-4333-8444-555555555555",signingKey:"qa"};
 const row={responses:3,novelty_answered:2,new_business:1,known_learned:1,not_this_time:0,intent_answered:1,intent_yes:1,intent_maybe:0,intent_no:0};
 afterEach(()=>vi.unstubAllGlobals());
 describe("QA discovery feedback report",()=>{

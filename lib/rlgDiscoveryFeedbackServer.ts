@@ -6,15 +6,17 @@ import type { DiscoveryFeedback } from "./rlgDiscoveryFeedback";
 export function discoveryFeedbackConfig() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const origin = process.env.RLG_LOCAL_APP_ORIGIN;
   const runId = process.env.RLG_PLACEMENT_QA_RUN_ID;
   const signingKey = process.env.RLG_PLACEMENT_SIGNING_KEY;
   if (process.env.RLG_ENVIRONMENT !== "preview" || process.env.VERCEL || process.env.VERCEL_ENV ||
       process.env.RLG_LOCAL_POSTGREST_QA !== "I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA" ||
       !url || !/^http:\/\/127\.0\.0\.1:[0-9]{2,5}$/.test(url) ||
+      !origin || !/^http:\/\/127\.0\.0\.1:[0-9]{2,5}$/.test(origin) ||
       !key || key.length < 32 || key !== process.env.RLG_LOCAL_POSTGREST_KEY ||
       !signingKey || signingKey.length < 32 ||
       !runId || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(runId)) return null;
-  return {url, key, runId, signingKey};
+  return {url, key, runId, signingKey, origin};
 }
 type Config = NonNullable<ReturnType<typeof discoveryFeedbackConfig>>;
 type FeedbackSummary = { responses: number; novelty_answered: number; new_business: number; known_learned: number; not_this_time: number; intent_answered: number; intent_yes: number; intent_maybe: number; intent_no: number };

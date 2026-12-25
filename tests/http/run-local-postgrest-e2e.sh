@@ -217,6 +217,7 @@ OPERATOR_ASSERTION_KEY="$(node -e 'process.stdout.write(require("node:crypto").r
 # Only the Next server receives the ephemeral QA JWT; no keys are committed or printed.
 env -u VERCEL -u VERCEL_ENV \
  RLG_ENVIRONMENT=preview RLG_LOCAL_POSTGREST_QA=I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA \
+ RLG_LOCAL_APP_ORIGIN="http://127.0.0.1:$APP_PORT" \
  SUPABASE_URL="http://127.0.0.1:$API_PORT" SUPABASE_SERVICE_ROLE_KEY="$JWT" \
  RLG_LOCAL_POSTGREST_KEY="$JWT" RLG_PLACEMENT_QA_RUN_ID="$QA_RUN_ID" \
  RLG_PLACEMENT_SIGNING_KEY="$JWT_SECRET" \

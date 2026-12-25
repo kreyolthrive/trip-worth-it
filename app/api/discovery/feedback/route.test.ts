@@ -20,6 +20,7 @@ describe("disposable discovery feedback API",()=>{
  beforeEach(()=>{
   vi.stubEnv("RLG_ENVIRONMENT","preview");vi.stubEnv("VERCEL",undefined);vi.stubEnv("VERCEL_ENV",undefined);
   vi.stubEnv("RLG_LOCAL_POSTGREST_QA","I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA");
+  vi.stubEnv("RLG_LOCAL_APP_ORIGIN",base);
   vi.stubEnv("SUPABASE_URL","http://127.0.0.1:4000");vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY",key);vi.stubEnv("RLG_LOCAL_POSTGREST_KEY",key);
   vi.stubEnv("RLG_PLACEMENT_SIGNING_KEY",key);vi.stubEnv("RLG_PLACEMENT_QA_RUN_ID",runId);
   vi.mocked(revalidatePlacementProof).mockResolvedValue({placementId:"p",assignmentId:"a",driverId:"d",campaignCode:"qa"});
@@ -59,6 +60,7 @@ describe("disposable discovery feedback API",()=>{
   vi.stubEnv("VERCEL_ENV",undefined);vi.stubEnv("RLG_ENVIRONMENT","production");expect((await post()).status).toBe(404);
   vi.stubEnv("RLG_ENVIRONMENT","preview");vi.stubEnv("SUPABASE_URL","https://remote.supabase.co");expect((await post()).status).toBe(404);
   vi.stubEnv("SUPABASE_URL","http://127.0.0.1:4000");vi.stubEnv("RLG_LOCAL_POSTGREST_KEY","wrong");expect((await post()).status).toBe(404);
+  vi.stubEnv("RLG_LOCAL_POSTGREST_KEY",key);vi.stubEnv("RLG_LOCAL_APP_ORIGIN","https://evil.example");expect((await post()).status).toBe(404);
   expect(mockFetch).not.toHaveBeenCalled();
  });
 });

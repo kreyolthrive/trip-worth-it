@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
   const config = discoveryFeedbackConfig();
   if (!config) return reply({error:"Feedback is unavailable."},404);
   // No cross-site form or arbitrary client identity can submit feedback.
-  if (request.headers.get("origin") !== request.nextUrl.origin ||
+  if (request.headers.get("origin") !== config.origin ||
       !/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") ?? "")) return reply({error:"Invalid feedback request."},403);
   let body: unknown;
   try {

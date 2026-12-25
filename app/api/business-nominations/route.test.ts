@@ -1,0 +1,14 @@
+import {afterEach,beforeEach,describe,it,expect,vi} from "vitest";
+import {POST} from "./route";
+const origin="https://synthetic-preview.vercel.app";
+const input={businessName:"QA Creative",city:"Miami",county:"Miami-Dade",category:"Creative Experiences",publicWebsite:"https://example.test",reason:"A synthetic independent workshop."};
+function req(data:unknown,site=origin){return new Request(origin+"/api/business-nominations",{method:"POST",headers:{"Content-Type":"application/json",Origin:site},body:JSON.stringify(data)});}
+describe("isolated nominations",()=>{
+ beforeEach(()=>{for(const [key,value] of Object.entries({RLG_NOMINATIONS:"ISOLATED_PREVIEW_QA",RLG_ENVIRONMENT:"preview",VERCEL_ENV:"preview",RLG_PREVIEW_SUPABASE_REF:"a".repeat(20),RLG_PRODUCTION_SUPABASE_REF:"b".repeat(20),SUPABASE_URL:"https://"+"a".repeat(20)+".supabase.co",SUPABASE_SERVICE_ROLE_KEY:"x".repeat(40),RLG_NOMINATION_PREVIEW_ORIGIN:origin}))vi.stubEnv(key,value);vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(null,{status:204})));});
+ afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
+ it("disables by default and blocks production",async()=>{vi.stubEnv("RLG_NOMINATIONS","");expect((await POST(req(input))).status).toBe(404);vi.stubEnv("RLG_NOMINATIONS","ISOLATED_PREVIEW_QA");vi.stubEnv("VERCEL_ENV","production");expect((await POST(req(input))).status).toBe(404);expect(fetch).not.toHaveBeenCalled();});
+ it("rejects production project even with forged distinct ref",async()=>{vi.stubEnv("RLG_PREVIEW_SUPABASE_REF","rodtivwdexjxkdgjgpbl");vi.stubEnv("SUPABASE_URL","https://rodtivwdexjxkdgjgpbl.supabase.co");expect((await POST(req(input))).status).toBe(404);expect(fetch).not.toHaveBeenCalled();});
+ it("rejects invalid origin, privileged fields and excessive body before storage",async()=>{expect((await POST(req(input,"https://evil.example"))).status).toBe(403);expect((await POST(req({...input,plan:"growth"}))).status).toBe(400);expect((await POST(req({...input,reason:"x".repeat(5000)}))).status).toBe(413);expect(fetch).not.toHaveBeenCalled();});
+ it("writes only nomination RPC fields with no approval or entitlement",async()=>{const response=await POST(req(input));expect(response.status).toBe(202);expect(await response.json()).toEqual({status:"received_for_review"});const [url,options]=vi.mocked(fetch).mock.calls[0];expect(String(url)).toMatch(/\/rpc\/rlg_submit_nomination_preview$/);expect(Object.keys(JSON.parse(String(options?.body))).sort()).toEqual(["p_category","p_city","p_county","p_name","p_reason","p_website"]);});
+ it("fails safely if storage fails or quota is exceeded",async()=>{vi.mocked(fetch).mockResolvedValueOnce(new Response(null,{status:500}));expect((await POST(req(input))).status).toBe(503);vi.mocked(fetch).mockResolvedValueOnce(Response.json({code:"P0001"},{status:400}));expect((await POST(req(input))).status).toBe(429);});
+});

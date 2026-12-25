@@ -56,7 +56,7 @@ const moodCategories: Record<DiscoveryMood, readonly string[]> = {
   nature: ["Nature & Adventure"],
 };
 
-type DiscoveryOptions = { county: DiscoveryCounty | "all"; mood: DiscoveryMood | "all"; city?: string; collection?: "all" | "founding"; limit?: number };
+type DiscoveryOptions = { county: DiscoveryCounty | "all"; mood: DiscoveryMood | "all"; city?: string; collection?: "all" | "founding"; limit?: number; rotation?: number };
 
 /** Complete eligible pool, category-balanced and independent of payment or marketing budget. */
 export function discoveryPool(places: readonly DiscoveryPlace[], options: DiscoveryOptions): DiscoveryPlace[] {
@@ -74,9 +74,17 @@ export function discoveryPool(places: readonly DiscoveryPlace[], options: Discov
     group.push(place);
     byCategory.set(place.category, group);
   }
+  // Rotate categories and their members on a UTC day cadence, never on payment.
+  const rotation = Number.isSafeInteger(options.rotation) && (options.rotation ?? 0) >= 0 ? options.rotation! : 0;
+  function rotate<T>(items: T[]): T[] {
+    if (!items.length) return items;
+    const offset = rotation % items.length;
+    return [...items.slice(offset), ...items.slice(0, offset)];
+  }
+  const groups = rotate([...byCategory.values()].map(rotate));
   const balanced: DiscoveryPlace[] = [];
   for (let round = 0; balanced.length < filtered.length; round++) {
-    for (const group of byCategory.values()) {
+    for (const group of groups) {
       if (group[round]) balanced.push(group[round]);
     }
   }
@@ -96,3 +104,4 @@ export function surprisePlace(places: readonly DiscoveryPlace[], index: number):
   const safeIndex = Number.isFinite(index) ? Math.max(0, Math.floor(index)) : 0;
   return places[safeIndex % places.length];
 }
+

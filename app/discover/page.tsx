@@ -1,3 +1,4 @@
+import {dailyDiscoveryRotation} from "@/lib/rlgDiscoveryRotationServer";
 import { getCuratedCatalog } from "@/lib/curatedCatalog";
 import { getCurrentlyApprovedPilotSlugs } from "@/lib/rlgPublicationServer";
 import RideDiscoveryExperience from "@/components/RideDiscoveryExperience";
@@ -43,5 +44,6 @@ export default async function DiscoverPage() {
   const bySlug = new Map(picks.map((place) => [place.slug, place]));
   for (const place of founding) bySlug.set(place.slug, { ...bySlug.get(place.slug), ...place });
   const feedbackEnabled = !!discoveryFeedbackConfig() && (await cookies()).has(PLACEMENT_COOKIE);
-  return <RideDiscoveryExperience places={[...bySlug.values()]} feedbackEnabled={feedbackEnabled} surveyPreviewEnabled={passengerDiscoveryPreview(process.env.RLG_ENVIRONMENT, process.env.VERCEL_ENV)} />;
+  return <RideDiscoveryExperience rotation={dailyDiscoveryRotation()} places={[...bySlug.values()]} feedbackEnabled={feedbackEnabled} surveyPreviewEnabled={passengerDiscoveryPreview(process.env.RLG_ENVIRONMENT, process.env.VERCEL_ENV)} />;
 }
+

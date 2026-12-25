@@ -25,6 +25,7 @@ export default async function DiscoveryFeedbackReport() {
         <p className="mt-2 text-sm">{summary.intent_maybe} maybe · {summary.intent_no} no · {summary.responses-summary.intent_answered} skipped</p>
       </section>
     </>}
-    <a className="text-sm font-bold underline" href="/internal/pilot-metrics">Back to pilot metrics</a>
+    <nav className="flex flex-wrap gap-4"><a className="text-sm font-bold underline" href="/internal/merchant-impact">Individual merchant impact and 30-day exports</a><a className="text-sm font-bold underline" href="/internal/pilot-metrics">Back to pilot metrics</a></nav>
   </main>;
 }
+

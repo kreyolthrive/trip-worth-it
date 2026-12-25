@@ -32,7 +32,7 @@ describe("opaque QR passenger entry",()=>{
  });
  it("redirects valid QR to the free guide with signed private context",async()=>{
   const r=await get();expect(r.status).toBe(303);
-  expect(r.headers.get("location")).toBe("https://preview.example/miami");
+  expect(r.headers.get("location")).toBe("https://preview.example/discover");
   expect(r.headers.get("set-cookie")).toContain("HttpOnly");
   expect(r.headers.get("set-cookie")).toContain("SameSite=lax");
   expect(r.headers.get("referrer-policy")).toBe("no-referrer");

@@ -2,7 +2,7 @@
 import {useState} from "react";
 import type {MerchantImpact} from "@/lib/rlgMerchantImpact";
 import type {MerchantWeeklySummary} from "@/lib/rlgMerchantCheckin";
-type Report={businessName:string;passenger:MerchantImpact;weekly:MerchantWeeklySummary};
+type Report={entitlements:{plan:"community"|"growth"|"growth_pro";basicSummary:boolean;detailedAnalytics:boolean;growthTools:boolean};businessName:string;passenger:MerchantImpact;weekly:MerchantWeeklySummary};
 export default function MerchantAccount(){
  const [report,setReport]=useState<Report|null>(null),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  async function act(action:"signin"|"signout"|"load",email="",password=""){
@@ -20,6 +20,7 @@ export default function MerchantAccount(){
  }
  return <section className="space-y-5 rounded-[2rem] border bg-white p-5 shadow-sm">
   {report?<><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl font-black">{report.businessName}</h2><button disabled={busy} onClick={()=>void act("signout")} className="rounded-xl border px-4 py-2 font-semibold">Sign out</button></div>
+   <p className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-950">{report.entitlements.plan==="community"?"Community · Free pilot":"Growth tools"} — pilot reports remain free; no billing is enabled.</p>
    <p className="text-sm text-slate-600">Synthetic Preview · {report.passenger.window.start.slice(0,10)} to {report.passenger.window.end.slice(0,10)} (UTC, end exclusive).</p>
    <h3 className="font-bold">Passenger discovery</h3><div className="grid gap-3 sm:grid-cols-3">{[["Survey submissions",report.passenger.responses],["New discoveries",report.passenger.newDiscoveries+" of "+report.passenger.noveltyAnswered+" answered"],["Would visit or contact",report.passenger.intentYes+" of "+report.passenger.intentAnswered+" answered"]].map(([label,value])=><div key={label} className="rounded-xl bg-slate-50 p-4"><p className="text-sm">{label}</p><p className="mt-2 text-xl font-bold">{value}</p></div>)}</div>
    <h3 className="font-bold">Merchant weekly self-report</h3><p className="text-sm">{report.weekly.weeks} of {report.weekly.eligibleWeeks} complete weeks recorded.</p>

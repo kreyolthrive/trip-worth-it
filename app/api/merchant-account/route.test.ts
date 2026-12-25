@@ -50,7 +50,7 @@ describe("merchant account Preview isolation",()=>{
  it("reads only the account business, preserves null and reports no synthetic row as a real outcome",async()=>{
   vi.stubGlobal("fetch",mockApi({feedback:[{business_slug:approved.slug,created_at:new Date(Date.now()-1000).toISOString(),novelty:"new",intent:"yes"}]}));
   const r=await GET(req());expect(r.status).toBe(200);expect(r.headers.get("cache-control")).toContain("no-store");
-  const report=await r.json();expect(report.businessName).toBe("Fixture Merchant");expect(report.passenger.newDiscoveries).toBe(1);expect(report.weekly.mentions.answeredWeeks).toBe(0);
+  const report=await r.json();expect(report.businessName).toBe("Fixture Merchant");expect(report.entitlements).toEqual({plan:"community",basicSummary:true,detailedAnalytics:false,growthTools:false});expect(report.passenger.newDiscoveries).toBe(1);expect(report.weekly.mentions.answeredWeeks).toBe(0);
   expect(JSON.stringify(report)).not.toContain(user);expect(JSON.stringify(report)).not.toContain(run);
  });
  it("refuses cross-business evidence even if upstream returns it",async()=>{vi.stubGlobal("fetch",mockApi({feedback:[{business_slug:"other-merchant",created_at:new Date().toISOString(),novelty:"new",intent:"yes"}]}));expect((await GET(req())).status).toBe(503);});

@@ -1,4 +1,5 @@
 import "server-only";
+import {merchantEntitlements} from "./rlgMerchantEntitlements";
 import {completeCount,merchantImpactLimit,merchantSlugPattern,rolling30Days,selectMerchantWindowRows,summarizeMerchantImpact,merchantImpactCsv} from "./rlgMerchantImpact";
 import {summarizeWeeklyMerchantEvidence,merchantWeeklyCsv} from "./rlgMerchantCheckin";
 
@@ -95,7 +96,7 @@ export async function readMerchantAccountReport(c:Config,token:string,now=new Da
   // Check both live membership and current approval again before returning anything.
   const latest=await merchantAccount(c,token);
   if(latest.userId!==account.userId||latest.businessId!==account.businessId||latest.slug!==slug)throw new MerchantAccountError(403);
-  return {businessName:latest.businessName,passenger,weekly};
+  return {businessName:latest.businessName,passenger,weekly,entitlements:merchantEntitlements(latest.businessId,null,now.getTime())};
 }
 export function accountReportCsv(report:Awaited<ReturnType<typeof readMerchantAccountReport>>){
   return merchantImpactCsv(report.passenger)+"\r\n"+merchantWeeklyCsv(report.passenger.businessSlug,report.passenger.window,report.weekly);

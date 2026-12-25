@@ -128,7 +128,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!body.consent) {
+  if (body.consent !== true) {
     return NextResponse.json(
       { error: "Consent is required to submit the business for the pilot." },
       { status: 400 }
@@ -226,3 +226,4 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Submission service is temporarily unavailable." }, { status: 503 });
   }
 }
+

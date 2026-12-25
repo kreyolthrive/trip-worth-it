@@ -1,0 +1,19 @@
+import {describe,it,expect} from "vitest";
+import {assessExcellence,excellenceCriteria,type Qualification} from "./rlgLocalExcellence";
+import {merchantEntitlements,type MerchantGrant} from "./rlgMerchantEntitlements";
+import {discoveryPool,type DiscoveryPlace} from "./rlgRideDiscovery";
+import {validateNomination} from "./rlgBusinessNomination";
+const verified:Qualification={scores:{quality:4,experience:4,distinctiveness:4,independence:4,professionalism:4,discovery:4},identityVerified:true,operatingVerified:true,geographyVerified:true,independentVerified:true,credentialsCleared:true,consentVerified:true,evidence:"Synthetic independent evidence for each criterion."};
+const grant:MerchantGrant={businessId:"a",plan:"growth_pro",startsAt:100,endsAt:200,active:true};
+const place:DiscoveryPlace={slug:"a",name:"QA",description:"Synthetic",category:"Creative Experiences",city:"Miami",county:"Miami-Dade",imageUrl:null,imageAlt:"",partnerApproved:true,foundingCollection:true};
+const nomination={businessName:"QA Creative",city:"Miami",county:"Miami-Dade",category:"Creative Experiences",publicWebsite:"https://example.test",reason:"A synthetic independent workshop."};
+describe("mission protections",()=>{
+ it("weights total 100 and qualified evidence scores 80",()=>{expect(excellenceCriteria.reduce((a,c)=>a+c.weight,0)).toBe(100);expect(assessExcellence(verified)).toEqual({score:80,eligibleForHumanApproval:true});});
+ it.each(["identityVerified","operatingVerified","geographyVerified","independentVerified","credentialsCleared","consentVerified"] as const)("requires %s regardless of score",field=>expect(assessExcellence({...verified,[field]:false}).eligibleForHumanApproval).toBe(false));
+ it("rejects insufficient evidence and low or malformed scores",()=>{expect(assessExcellence({...verified,evidence:"none"}).eligibleForHumanApproval).toBe(false);expect(assessExcellence({...verified,scores:{...verified.scores,quality:0}}).eligibleForHumanApproval).toBe(false);expect(()=>assessExcellence({...verified,scores:{...verified.scores,quality:6}})).toThrow();});
+ it("free tools stay available; paid tools are disabled by default even with grant",()=>expect(merchantEntitlements("a",grant,150)).toEqual({plan:"community",basicSummary:true,detailedAnalytics:false,growthTools:false}));
+ it("only verifies current grants belonging to the authenticated business when enabled",()=>{expect(merchantEntitlements("a",grant,150,true).growthTools).toBe(true);for(const [id,g,time] of [["b",grant,150],["a",grant,200],["a",grant,99],["a",{...grant,active:false},150],["a",null,150]] as const)expect(merchantEntitlements(id,g,time,true).plan).toBe("community");});
+ it("subscription changes cannot affect eligible organic results or order",()=>{const all=[place,{...place,slug:"b"},{...place,slug:"c",partnerApproved:false}];const opts={county:"all",mood:"all",collection:"founding",rotation:1} as const;const normal=discoveryPool(all,opts).map(x=>x.slug);const paid=all.map((x,i)=>({...x,plan:i===0?"growth_pro":"community",advertisingBudget:i===0?100000:0}));expect(discoveryPool(paid,opts).map(x=>x.slug)).toEqual(normal);expect(normal).toEqual(["b","a"]);});
+ it("rotates all equal-category listings into first position over days",()=>{const all=Array.from({length:7},(_,i)=>({...place,slug:String(i)}));expect(new Set(all.map((_,i)=>discoveryPool(all,{county:"all",mood:"all",rotation:i})[0].slug)).size).toBe(7);});
+ it("accepts a non-food local nomination, rejects extra privileged fields and unsupported geography",()=>{expect(validateNomination(nomination)).toEqual(nomination);for(const n of [{...nomination,approved:true},{...nomination,category:"Food & Restaurants"},{...nomination,county:"Orange"},{...nomination,publicWebsite:"javascript:alert(1)"},{...nomination,reason:"short"}])expect(validateNomination(n)).toBeNull();});
+});

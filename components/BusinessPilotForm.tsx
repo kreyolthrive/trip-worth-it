@@ -13,6 +13,12 @@ const categories = [
   "Events / Attractions",
   "Phone Repair",
   "Home Services",
+  "Creative Experiences",
+  "Artisan & Boutique",
+  "Books, Music & Culture",
+  "Beauty & Self-Care",
+  "Specialty Gifts",
+  "Nature & Adventure",
   "Other",
 ];
 
@@ -91,7 +97,7 @@ export default function BusinessPilotForm() {
             name="businessName"
             required
             className="mt-2 min-h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-950 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-200"
-            placeholder="Island Bites Restaurant"
+            placeholder="Your independent business"
           />
         </label>
 
@@ -207,12 +213,13 @@ export default function BusinessPilotForm() {
         </label>
 
         <label className="block md:col-span-2">
-          <span className="text-sm font-black text-slate-900">Notes</span>
+          <span className="text-sm font-black text-slate-900">Founder story and what makes your business distinctive</span>
           <textarea
             name="notes"
-            rows={3}
+            maxLength={1200}
+            rows={4}
             className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-950 outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-200"
-            placeholder="Anything else we should know?"
+            placeholder="Why did you start your business? What should curious locals know about your service or craft? This is reviewed before publication."
           />
         </label>
       </div>
@@ -226,7 +233,7 @@ export default function BusinessPilotForm() {
         />
         <span>
           I agree to let Rider Local Guide feature this business during the free pilot,
-          including business name, category, description, offer, image/logo, and contact link.
+          including business name, category, description, offer, image/logo, and contact link. Your founder story is submitted for review, not automatically published.
         </span>
       </label>
 

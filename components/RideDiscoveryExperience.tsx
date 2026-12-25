@@ -17,7 +17,7 @@ const moodIcons: Record<DiscoveryMood,string> = {
   creative: "🎨", cultural: "🎵", beauty: "💆", nature: "🌿",
 };
 
-export default function RideDiscoveryExperience({ places, feedbackEnabled = false, surveyPreviewEnabled = false }: { places: DiscoveryPlace[]; feedbackEnabled?: boolean; surveyPreviewEnabled?: boolean }) {
+export default function RideDiscoveryExperience({ places, feedbackEnabled = false, surveyPreviewEnabled = false, rotation = 0 }: { places: DiscoveryPlace[]; feedbackEnabled?: boolean; surveyPreviewEnabled?: boolean; rotation?: number }) {
   const hasFounding = places.some((place) => place.foundingCollection && place.partnerApproved);
   const [collection, setCollection] = useState<"all" | "founding">(hasFounding ? "founding" : "all");
   const [page, setPage] = useState(0);
@@ -31,7 +31,7 @@ export default function RideDiscoveryExperience({ places, feedbackEnabled = fals
     .filter((place) => (county === "all" || place.county === county) &&
       (collection === "all" || (place.foundingCollection && place.partnerApproved)))
     .map((place) => place.city))].sort((a, b) => a.localeCompare(b)), [places, county, collection]);
-  const eligible = useMemo(() => discoveryPool(places, { county, city, mood, collection }), [places, county, city, mood, collection]);
+  const eligible = useMemo(() => discoveryPool(places, { county, city, mood, collection, rotation }), [places, county, city, mood, collection, rotation]);
   const matched = eligible.slice(page * 5, page * 5 + 5);
   const feedbackPlace = eligible.find(place => place.slug === feedbackSlug);
   const surprise = surpriseIndex === null ? null : surprisePlace(eligible, surpriseIndex);
@@ -204,6 +204,12 @@ export default function RideDiscoveryExperience({ places, feedbackEnabled = fals
           <p className="mt-2">Connect curious riders with remarkable independent businesses and help local entrepreneurs thrive through meaningful discovery.</p>
           <p className="mt-4 font-bold text-slate-900">About this early pilot</p>
           <p className="mt-2">Listings are curated from publicly available sources, not necessarily paid partnerships or endorsements. Check a business&apos;s current details before visiting. An outbound click does not prove a purchase, and scanning a QR code does not earn a driver a reward.</p>
+          <section className="mt-5 rounded-2xl border border-emerald-900/10 bg-white p-5">
+            <h2 className="text-xl font-black text-emerald-950">Great businesses deserve to be discovered.</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-700">Behind remarkable local businesses are founders who put their hearts into what they do. Many cannot afford thousands of dollars in advertising. We champion their work by helping curious riders discover their services.</p>
+            <p className="mt-2 text-sm leading-6 text-slate-700">While you are in town, visit a local business. If you discovered it here, let them know Rider Local Guide brought you there.</p>
+            <a href="/nominate" className="mt-3 inline-flex min-h-11 items-center font-bold text-emerald-900 underline">Nominate a remarkable business</a>
+          </section>
           <nav aria-label="More about Rider Local Guide" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
             <a className="inline-flex min-h-11 items-center font-bold text-emerald-900 underline underline-offset-4" href="/miami?view=all">Browse the full local guide</a>
             <a className="inline-flex min-h-11 items-center font-bold text-emerald-900 underline underline-offset-4" href="/driver-survey">Driver recruitment survey</a>
@@ -214,3 +220,4 @@ export default function RideDiscoveryExperience({ places, feedbackEnabled = fals
     </main>
   );
 }
+

@@ -355,9 +355,20 @@ try{
  
  const scan=await browser("/p/"+token);
  status(scan,303,"active QR scan");
- redirectTo(scan,"/miami");
+ redirectTo(scan,"/discover");
  const cookie=signedCookie(scan);
  console.log("[QA HTTP] PASS 15-minute secure HttpOnly signed cookie created");
+ // Follow the actual passenger landing, not merely the redirect header.
+ const discovery=await browser("/discover",cookie);
+ status(discovery,200,"QR passenger discovery landing");
+ const discoveryHtml=await discovery.text();
+ assert(discoveryHtml.includes("Discover extraordinary local businesses you might otherwise never find."),"passenger promise on QR landing");
+ assert(discoveryHtml.includes("/go/"+business),"approved QA listing has an outbound link in general discovery");
+ assert(discoveryHtml.includes("Approved pilot participant"),"current approval status visible in discovery");
+ assert(!discoveryHtml.includes("Foxy Studio"),"unapproved founding candidate must not reach passenger HTML");
+ const unapprovedFoundingAction=await browser("/go/foxy-studio",cookie);
+ status(unapprovedFoundingAction,404,"unapproved founding candidate outbound denied");
+ console.log("[QA HTTP] PASS actual discovery landing and fail-closed founding collection");
  const scanAgain=await browser("/p/"+token);
  status(scanAgain,303,"repeat scan");
  let rows=await events();
@@ -443,6 +454,7 @@ try{
  if(timeUntilEffective>0) await new Promise(resolve=>setTimeout(resolve,timeUntilEffective+25));
  const nextScan=await browser("/p/"+token);
  status(nextScan,303,"QR resolves to current assignment");
+ redirectTo(nextScan,"/discover");
  const cookieB=signedCookie(nextScan);
  const nextClick=await browser("/go/"+business,cookieB);
  status(nextClick,307,"new driver outbound");

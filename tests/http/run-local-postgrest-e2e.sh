@@ -89,6 +89,18 @@ apply tests/db/rlg-pr10-local-fixture.sql
 apply supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql
 apply supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql
 apply docs/qa/rlg-publication-latest-review-local-patch.sql
+apply docs/qa/rlg-discovery-feedback-local-patch.sql
+
+# Feedback is a separate QA-only table; anonymous clients and authenticated users cannot access it.
+FEEDBACK_GRANTS="$(docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc "
+select (select relrowsecurity from pg_class where oid='public.rlg_discovery_feedback_qa'::regclass)
+ and has_table_privilege('service_role','public.rlg_discovery_feedback_qa','INSERT')
+ and not has_table_privilege('service_role','public.rlg_discovery_feedback_qa','UPDATE')
+ and not has_table_privilege('anon','public.rlg_discovery_feedback_qa','INSERT')
+ and not has_table_privilege('authenticated','public.rlg_discovery_feedback_qa','SELECT')
+ and not has_table_privilege('anon','public.rlg_discovery_feedback_summary_qa','SELECT');")"
+[[ "$FEEDBACK_GRANTS" == "t" ]] || { echo "[E2E] FAIL feedback grants/RLS preflight" >&2; exit 1; }
+echo "[E2E] PASS separate QA feedback grants and RLS preflight"
 
 # Real SQL grants/RLS probe, not a source-text assertion. This deliberate
 # non-login role may read queue metadata but cannot see owner contact data,

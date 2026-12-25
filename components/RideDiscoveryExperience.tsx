@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
+import DiscoveryFeedback from "./DiscoveryFeedback";
 import {
   DISCOVERY_MOODS, discoveryPool, surprisePlace,
   type DiscoveryCounty, type DiscoveryMood, type DiscoveryPlace,
@@ -16,10 +17,11 @@ const moodIcons: Record<DiscoveryMood,string> = {
   creative: "🎨", cultural: "🎵", beauty: "💆", nature: "🌿",
 };
 
-export default function RideDiscoveryExperience({ places }: { places: DiscoveryPlace[] }) {
+export default function RideDiscoveryExperience({ places, feedbackEnabled = false }: { places: DiscoveryPlace[]; feedbackEnabled?: boolean }) {
   const hasFounding = places.some((place) => place.foundingCollection && place.partnerApproved);
   const [collection, setCollection] = useState<"all" | "founding">(hasFounding ? "founding" : "all");
   const [page, setPage] = useState(0);
+  const [feedbackTarget, setFeedbackTarget] = useState<{slug:string;source:"card"|"surprise"}|null>(null);
   const [county, setCounty] = useState<Area>("all");
   const [city, setCity] = useState("");
   const [mood, setMood] = useState<Mood>("all");
@@ -35,6 +37,7 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
   function resetResults() {
     setPage(0);
     setSurpriseIndex(null);
+    setFeedbackTarget(null);
   }
   function chooseCollection(next: "all" | "founding") {
     setCollection(next);
@@ -56,6 +59,7 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
     resetResults();
   }
   function surpriseMe() {
+    setFeedbackTarget(null);
     setSurpriseIndex((index) => index === null ? 0 : index + 1);
   }
 
@@ -133,7 +137,8 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
             <p className="mt-1 text-sm text-slate-700">{surprise.city} · {surprise.category}</p>
             {surprise.whyDiscover && <p className="mt-2 text-sm text-slate-700">{surprise.whyDiscover}</p>}
             <p className="mt-2 text-xs text-slate-600">{surprise.partnerApproved ? "Approved pilot participant" : "Independent public listing · Not a pilot partner"}</p>
-            <a className="mt-3 inline-flex min-h-10 items-center font-bold text-emerald-900 underline underline-offset-4" href={`/go/${encodeURIComponent(surprise.slug)}`} target="_blank" rel="noopener noreferrer">Explore this place</a>
+            <a className="mt-3 inline-flex min-h-10 items-center font-bold text-emerald-900 underline underline-offset-4" href={`/go/${encodeURIComponent(surprise.slug)}`} target="_blank" rel="noopener noreferrer" onClick={()=>feedbackEnabled && setFeedbackTarget({slug:surprise.slug,source:"surprise"})}>Explore this place</a>
+            {feedbackEnabled && feedbackTarget?.source==="surprise" && feedbackTarget.slug===surprise.slug && <DiscoveryFeedback key={surprise.slug} businessSlug={surprise.slug} businessName={surprise.name}/>}
           </div> : null}
           {matched.length===0 ?
             <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-6">
@@ -153,10 +158,12 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
                     {place.whyDiscover && <p className="mt-2 text-sm leading-6 text-slate-700"><span className="font-bold">Why discover it: </span>{place.whyDiscover}</p>}
                     {place.businessStory && <p className="mt-2 text-sm leading-6 text-slate-700"><span className="font-bold">Business story: </span>{place.businessStory}</p>}
                     <p className="mt-2 text-xs text-slate-500">{place.partnerApproved ? "Approved pilot participant" : "Independent public listing · Not a pilot partner"}</p>
-                    <a href={`/go/${encodeURIComponent(place.slug)}`} target="_blank" rel="noopener noreferrer"
+                    <a href={`/go/${encodeURIComponent(place.slug)}`} target="_blank" rel="noopener noreferrer" onClick={()=>feedbackEnabled && setFeedbackTarget({slug:place.slug,source:"card"})}
                        className="mt-4 inline-flex min-h-11 items-center rounded-full bg-emerald-950 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-900">
                       Explore this place ↗
                     </a>
+                    {feedbackEnabled && feedbackTarget?.source==="card" && feedbackTarget.slug===place.slug && <DiscoveryFeedback businessSlug={place.slug} businessName={place.name}/>}
+
                   </div>
                 </article>)}
             </div>}

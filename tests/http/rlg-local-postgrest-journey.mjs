@@ -37,6 +37,12 @@ async function rpc(action, placementId, driverId, tokenHash=null) {
 async function browser(path, cookie=""){
  return fetch(app+path,{redirect:"manual",headers:cookie?{Cookie:cookie}:{},cache:"no-store"});
 }
+async function feedback(cookie, answers={businessSlug:business,novelty:"new",intent:"yes"}) {
+ return fetch(app+"/api/discovery/feedback",{method:"POST",headers:{"Content-Type":"application/json",Origin:app,...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(answers)});
+}
+async function feedbackRows(){
+ return rest("/rlg_discovery_feedback_qa?select=business_slug,novelty,intent&test_run_id=eq."+encodeURIComponent(runId));
+}
 async function events(){
  return rest("/rlg_placement_events?select=placement_id,assignment_id,driver_id,event_type,business_slug,is_qa,test_run_id&test_run_id=eq."+encodeURIComponent(runId));
 }
@@ -388,6 +394,15 @@ try{
  }
  rows=await events();validateEventSet(rows,placementId,assignmentA,1,1);
  console.log("[QA HTTP] PASS verified outbound click persisted and deduplicated");
+ status(await feedback(""),403,"feedback without QR proof rejected");
+ status(await feedback(cookie,{businessSlug:"foxy-studio",novelty:"new",intent:null}),404,"unapproved founding feedback denied");
+ status(await feedback(cookie),201,"feedback stored separately");
+ const duplicateFeedback=await feedback(cookie,{businessSlug:business,novelty:"not_this_time",intent:"no"});
+ status(duplicateFeedback,200,"feedback retry idempotent");
+ assert.equal((await duplicateFeedback.json()).result,"already_recorded");
+ assert.deepEqual(await feedbackRows(),[{business_slug:business,novelty:"new",intent:"yes"}]);
+ validateEventSet(await events(),placementId,assignmentA,1,1);
+ console.log("[QA HTTP] PASS feedback readback and no attribution events");
  // Revoke merchant approval while the driver placement and cookie remain valid.
  // A subsequent passenger redirect may remain navigable in this draft,
  // but no new QR-attributed business event may be stored.
@@ -442,6 +457,7 @@ try{
  status(oldCookieClick,307,"outbound continues after reassignment");
  rows=await events();validateEventSet(rows,placementId,assignmentA,1,1);
  console.log("[QA HTTP] PASS stale driver proof created no post-reassignment event");
+ status(await feedback(cookie),403,"stale QR feedback rejected");
 
  // Wait only for the database-issued replacement start instant to become
  // effective on the Next.js clock. Never relax production time-window checks.
@@ -462,6 +478,10 @@ try{
  validateEventSet(rows,placementId,assignmentA,1,1);
  validateEventSet(rows,placementId,assignmentB,1,1);
  console.log("[QA HTTP] PASS reassigned driver generates separately attributed QA evidence");
+ status(await feedback(cookieB,{businessSlug:business,novelty:null,intent:"maybe"}),201,"optional question feedback persisted");
+ const summary=await rest("/rlg_discovery_feedback_summary_qa?test_run_id=eq."+encodeURIComponent(runId));
+ assert.equal(summary.length,1);assert.equal(summary[0].responses,2);assert.equal(summary[0].novelty_answered,1);assert.equal(summary[0].new_business,1);assert.equal(summary[0].intent_answered,2);assert.equal(summary[0].intent_yes,1);assert.equal(summary[0].intent_maybe,1);
+ console.log("[QA HTTP] PASS independent feedback denominators and aggregate database readback");
 
  await rpc("revoke",placementId,null);
  const stopped=await browser("/p/"+token);
@@ -472,6 +492,8 @@ try{
  validateEventSet(rows,placementId,assignmentA,1,1);
  validateEventSet(rows,placementId,assignmentB,1,1);
  assert.equal(rows.length,4,"No extra events on revoked proof");
+ status(await feedback(cookieB),403,"revoked QR feedback rejected");
+ assert.equal((await feedbackRows()).length,2,"revocation creates no additional feedback");
  console.log("[QA HTTP] PASS revocation blocks new attribution; prior events preserved");
  console.log("[QA HTTP] PASS real local Next.js + PostgREST + PostgreSQL integration, QA ONLY");
 }catch(e){

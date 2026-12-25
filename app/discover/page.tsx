@@ -2,6 +2,9 @@ import { getCuratedCatalog } from "@/lib/curatedCatalog";
 import { getCurrentlyApprovedPilotSlugs } from "@/lib/rlgPublicationServer";
 import RideDiscoveryExperience from "@/components/RideDiscoveryExperience";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { discoveryFeedbackConfig } from "@/lib/rlgDiscoveryFeedbackServer";
+import { PLACEMENT_COOKIE } from "@/lib/rlgPlacementServer";
 import { approvedFoundingCandidates, foundingCollectionEnabled, toFoundingDiscoveryPlace } from "@/lib/rlgFoundingCollection";
 import type { DiscoveryPlace } from "@/lib/rlgRideDiscovery";
 
@@ -38,5 +41,6 @@ export default async function DiscoverPage() {
     ? approvedFoundingCandidates(approved).map(toFoundingDiscoveryPlace) : [];
   const bySlug = new Map(picks.map((place) => [place.slug, place]));
   for (const place of founding) bySlug.set(place.slug, { ...bySlug.get(place.slug), ...place });
-  return <RideDiscoveryExperience places={[...bySlug.values()]} />;
+  const feedbackEnabled = !!discoveryFeedbackConfig() && (await cookies()).has(PLACEMENT_COOKIE);
+  return <RideDiscoveryExperience places={[...bySlug.values()]} feedbackEnabled={feedbackEnabled} />;
 }

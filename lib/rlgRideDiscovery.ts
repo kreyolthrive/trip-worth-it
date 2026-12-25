@@ -48,16 +48,34 @@ const moodCategories: Record<DiscoveryMood, readonly string[]> = {
 /** Deterministic, non-paid editorial sorting. No location permission, user identity, or inferred trip data. */
 export function discoverPlaces(
   places: readonly DiscoveryPlace[],
-  options: { county: DiscoveryCounty | "all"; mood: DiscoveryMood | "all"; limit?: number }
+  options: { county: DiscoveryCounty | "all"; mood: DiscoveryMood | "all"; city?: string; limit?: number }
 ): DiscoveryPlace[] {
-  const limit = Math.max(0, Math.min(options.limit ?? 5, 5));
+  const requested = options.limit ?? 5;
+  const limit = Number.isFinite(requested) ? Math.max(0, Math.min(Math.floor(requested), 5)) : 5;
   const filtered = places.filter((place) =>
     (options.county === "all" || place.county === options.county) &&
+    (!options.city || place.city === options.city) &&
     (options.mood === "all" ||
       (editorialMoods[place.slug]?.includes(options.mood) ??
         moodCategories[options.mood].includes(place.category)))
   );
-  return filtered.slice(0, limit);
+  // In the general discovery view, share the small result window across
+  // categories rather than filling it from the first category in catalog order.
+  if (options.mood !== "all") return filtered.slice(0, limit);
+  const byCategory = new Map<string, DiscoveryPlace[]>();
+  for (const place of filtered) {
+    const group = byCategory.get(place.category) ?? [];
+    group.push(place);
+    byCategory.set(place.category, group);
+  }
+  const balanced: DiscoveryPlace[] = [];
+  for (let round = 0; balanced.length < Math.min(limit, filtered.length); round++) {
+    for (const group of byCategory.values()) {
+      if (group[round]) balanced.push(group[round]);
+      if (balanced.length >= limit) break;
+    }
+  }
+  return balanced;
 }
 
 /** Rotate deterministically through the eligible area/mood pool on successive taps. */

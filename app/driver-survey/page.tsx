@@ -11,14 +11,15 @@ export default function DriverSurveyPage() {
           </p>
 
           <h1 className="mt-5 text-4xl font-black leading-tight tracking-tight sm:text-5xl">
-            Help test Rider Local Guide from your back seat.
+            Help passengers discover something new during their ride.
           </h1>
 
           <p className="mt-5 text-base leading-7 text-slate-300 sm:text-lg">
             We are inviting Miami-Dade and Broward rideshare drivers to help
-            evaluate a removable passenger-facing QR guide. Passengers can
-            discover local businesses without installing an app. This is an
-            early pilot, not yet a paid program.
+            evaluate a removable passenger-facing QR experience. Riders can
+            explore a few curated local places by mood and neighborhood, or
+            tap Surprise Me—all without installing an app. This is an
+            early, unpaid evaluation pilot, not an earnings program.
           </p>
 
           <div className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -43,6 +44,20 @@ export default function DriverSurveyPage() {
             </p>
           </div>
 
+          <div className="mt-7 rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+            <h2 className="text-lg font-black">What founding drivers will help us test</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-300">
+              Whether riders notice the removable display, scan voluntarily,
+              understand the discovery guide, and find local recommendations useful.
+              QR assignment and distribution require separate approval; please
+              do not install or distribute unapproved test codes.
+            </p>
+            <a href="/discover"
+              className="mt-4 inline-flex min-h-11 items-center rounded-full border border-white/25 px-5 py-2 text-sm font-black text-white hover:border-cyan-300">
+              Preview the rider discovery experience
+            </a>
+          </div>
+
           <a
             href={surveyUrl}
             target="_blank"
@@ -54,7 +69,8 @@ export default function DriverSurveyPage() {
 
           <p className="mt-4 text-sm leading-6 text-slate-300">
             This survey is an interest and feedback step, not confirmed enrollment.
-            Any participation or compensation terms will be agreed separately.
+            Driver participation, display placement, and any future compensation terms
+            must be approved separately. QR scans and clicks do not earn payouts.
           </p>
 
           <p className="mt-5 text-xs leading-5 text-slate-500">

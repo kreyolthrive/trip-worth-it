@@ -1,6 +1,6 @@
 -- RLG: transactional rehearsal of public-schema future TABLE default ACLs.
 -- NOT a migration. Run only in the verified isolated historical Supabase DB.
--- Restores state by explicit ROLLBACK; does not create or drop any object.
+-- Only postgres-owned defaults are rehearsed from a postgres session.\n-- supabase_admin-owned defaults require separate authorized review.\n-- Restores state by explicit ROLLBACK; does not create or drop any persistent object.
 \set ON_ERROR_STOP on
 \pset pager off
 BEGIN;
@@ -54,10 +54,8 @@ LEFT JOIN pg_roles grantee ON grantee.oid=acl.grantee
 WHERE ns.nspname='public' AND d.defaclobjtype='r'
 AND r.rolname IN ('postgres','supabase_admin');
 
-\echo '=== Rehearse future public table grant lockdown ==='
+\echo '=== Rehearse postgres-owned default table grants ONLY ==='
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
-  REVOKE ALL ON TABLES FROM anon, authenticated;
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
   REVOKE ALL ON TABLES FROM anon, authenticated;
 
 DO $$
@@ -70,7 +68,7 @@ BEGIN
  CROSS JOIN LATERAL aclexplode(d.defaclacl) acl
  JOIN pg_roles recipient ON recipient.oid=acl.grantee
  WHERE ns.nspname='public' AND d.defaclobjtype='r'
- AND r.rolname IN ('postgres','supabase_admin')
+ AND r.rolname = 'postgres'
  AND recipient.rolname IN ('anon','authenticated');
  IF unexpected IS NOT NULL THEN
   RAISE EXCEPTION 'FAIL: future untrusted grants remain: %', unexpected;
@@ -92,7 +90,13 @@ BEGIN
  ) THEN
   RAISE EXCEPTION 'FAIL: privileged future grants were removed';
  END IF;
- RAISE NOTICE 'PASS: postgres and supabase_admin future public table ACLs deny anon/authenticated; privileged baseline retained';
+ IF NOT EXISTS (
+   SELECT 1 FROM pg_temp.rlg_default_acl_before
+   WHERE owner='supabase_admin' AND grantee IN ('anon','authenticated')
+ ) THEN
+   RAISE EXCEPTION 'STOP: expected supabase_admin grants missing from baseline';
+ END IF;
+ RAISE NOTICE 'PASS (PARTIAL): postgres-owned future table grants narrowed; service-role ACLs preserved. supabase_admin defaults remain UNCHANGED and BLOCK release.';
 END
 $$;
 

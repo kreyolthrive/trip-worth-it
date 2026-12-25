@@ -13,7 +13,7 @@ import type { DiscoveryPlace } from "@/lib/rlgRideDiscovery";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Your Ride. Your Next Discovery. | Rider Local Guide",
+  title: "Great businesses deserve to be discovered | Rider Local Guide",
   description: "Explore a small selection of independent local places across Miami-Dade and Broward, chosen by mood and area. No app download required.",
   robots: { index: false, follow: false },
 };
@@ -46,4 +46,5 @@ export default async function DiscoverPage() {
   const feedbackEnabled = !!discoveryFeedbackConfig() && (await cookies()).has(PLACEMENT_COOKIE);
   return <RideDiscoveryExperience rotation={dailyDiscoveryRotation()} places={[...bySlug.values()]} feedbackEnabled={feedbackEnabled} surveyPreviewEnabled={passengerDiscoveryPreview(process.env.RLG_ENVIRONMENT, process.env.VERCEL_ENV)} />;
 }
+
 

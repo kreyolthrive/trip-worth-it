@@ -11,6 +11,8 @@ for file in tests/db/rlg-pr10-local-fixture.sql \
   supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql \
   supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql \
   tests/http/rlg-local-postgrest-journey.mjs \
+  tests/http/rlg-report-clock.mjs \
+  tests/http/rlg-report-clock.test.mjs \
   docs/qa/rlg-publication-latest-review-local-patch.sql \
   docs/qa/rlg-discovery-feedback-local-patch.sql \
   docs/qa/rlg-merchant-checkin-local-patch.sql \
@@ -73,6 +75,8 @@ const data=b64({alg:"HS256",typ:"JWT"})+"."+b64({role:"service_role",exp:Math.fl
 process.stdout.write(data+"."+createHmac("sha256",process.env.RLG_JWT_SECRET).update(data).digest("base64url"));
 JS
 )"
+node --test tests/http/rlg-report-clock.test.mjs
+
 echo "[E2E] Starting disposable PostgreSQL 17 + PostgREST on local Docker network"
 docker network create "$NET" >/dev/null
 docker run --rm -d --name "$PG" --network "$NET" \

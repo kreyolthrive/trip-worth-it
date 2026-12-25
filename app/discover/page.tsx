@@ -2,6 +2,8 @@ import { getCuratedCatalog } from "@/lib/curatedCatalog";
 import { getCurrentlyApprovedPilotSlugs } from "@/lib/rlgPublicationServer";
 import RideDiscoveryExperience from "@/components/RideDiscoveryExperience";
 import type { Metadata } from "next";
+import { approvedFoundingCandidates, foundingCollectionEnabled, toFoundingDiscoveryPlace } from "@/lib/rlgFoundingCollection";
+import type { DiscoveryPlace } from "@/lib/rlgRideDiscovery";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +17,7 @@ export default async function DiscoverPage() {
   // A catalog entry is not evidence of a paid placement or merchant agreement.
   // Only the server-side publication review is authorized to label a participant.
   const approved = await getCurrentlyApprovedPilotSlugs();
-  const picks = getCuratedCatalog()
+  const picks: DiscoveryPlace[] = getCuratedCatalog()
     .filter((place) => place.directoryRole !== "landmark")
     .filter((place) => place.serviceReach !== "statewide")
     .map((place) => ({
@@ -30,5 +32,11 @@ export default async function DiscoverPage() {
       partnerApproved: approved.has(place.slug),
     }));
 
-  return <RideDiscoveryExperience places={picks} />;
+  // Only insert current approved candidates, and keep new founding content
+  // restricted to the isolated preview until pilot release authorization.
+  const founding = foundingCollectionEnabled(process.env.RLG_ENVIRONMENT, process.env.VERCEL_ENV)
+    ? approvedFoundingCandidates(approved).map(toFoundingDiscoveryPlace) : [];
+  const bySlug = new Map(picks.map((place) => [place.slug, place]));
+  for (const place of founding) bySlug.set(place.slug, { ...bySlug.get(place.slug), ...place });
+  return <RideDiscoveryExperience places={[...bySlug.values()]} />;
 }

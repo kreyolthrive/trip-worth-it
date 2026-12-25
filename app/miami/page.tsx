@@ -3,6 +3,8 @@ import TrackedOutboundLink from "@/components/TrackedOutboundLink";
 import { miamiPublicCatalog, getMiamiCatalogSections, getPublicListingStatus } from "@/lib/miamiCatalog";
 import { getCuratedCatalogSections } from "@/lib/curatedCatalog";
 import MiamiDiscoverySearch from "@/components/MiamiDiscoverySearch";
+import RiderDiscoveryExperience from "@/components/RiderDiscoveryExperience";
+import { getCuratedCatalog } from "@/lib/curatedCatalog";
 import BusinessActionTracker from "@/components/BusinessActionTracker";
 import BusinessMediaGallery from "@/components/BusinessMediaGallery";
 import LocalDiscoveryTracker from "@/components/LocalDiscoveryTracker";
@@ -99,6 +101,17 @@ const featuredBusinesses: FeaturedBusiness[] = miamiPublicCatalog
   }));
 const allListingSections: ListingSection[] = getMiamiCatalogSections();
 const curatedListingSections: ListingSection[] = getCuratedCatalogSections();
+const discoveryPicks = getCuratedCatalog().map((place) => ({
+  slug: place.slug,
+  name: place.name,
+  category: place.category,
+  description: place.description,
+  city: place.city,
+  county: place.county,
+  address: place.address,
+  imageUrl: place.imageUrl,
+  pilotStatus: place.pilotStatus,
+}));
 const leadTargets = allListingSections.flatMap((section) =>
   section.listings.filter((listing) => listing.slug === "the-compere-touch").map((listing) => ({
     businessSlug: listing.slug, businessName: listing.name, category: section.title,
@@ -186,9 +199,9 @@ const mobileHeroMedia = [
 ];
 
 export const metadata: Metadata = {
-  title: "Miami Rider Local Guide | Curated Local Discovery",
+  title: "Rider Local Guide | Your Ride. Your Next Discovery.",
   description:
-    "A rider-friendly Miami local guide for food, care support, beauty, auto help, events, and useful local services. Take the driver survey at riderlocalguide.com/driver-survey.",
+    "Discover local favorites, hidden gems and experiences across Miami-Dade and Broward. Free, no app required.",
 };
 
 function isVideoSource(src?: string) {
@@ -649,6 +662,8 @@ export default async function MiamiPage({ searchParams }: { searchParams: Promis
         </div>
       </header>
 
+      {fullDirectory ? (
+        <>
       <section className="relative isolate flex min-h-[560px] items-end overflow-hidden bg-slate-950 sm:min-h-[760px] sm:items-center lg:min-h-[calc(100vh-73px)]">
         <MobileHeroBackground items={mobileHeroMedia} />
         <MiamiHeroGallery />
@@ -864,6 +879,11 @@ export default async function MiamiPage({ searchParams }: { searchParams: Promis
       <Suspense fallback={null}>
         <LocalDiscoveryTracker leadTargets={leadTargets} />
       </Suspense>
+
+        </>
+      ) : (
+        <RiderDiscoveryExperience picks={discoveryPicks} />
+      )}
 
       <footer className="pb-10 text-center text-xs leading-5 text-slate-500">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">

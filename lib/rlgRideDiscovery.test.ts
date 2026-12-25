@@ -32,6 +32,26 @@ describe("ride-connected local discovery editorial selector", () => {
     expect(discoverPlaces(catalog, { county: "Miami-Dade", mood: "romantic" })).toEqual([]);
   });
 
+  it("honors an explicit city within the selected county and mood", () => {
+    expect(discoverPlaces(catalog, { county: "Broward", city: "Oakland Park", mood: "hungry" }))
+      .toEqual([catalog[1]]);
+    expect(discoverPlaces(catalog, { county: "Miami-Dade", city: "Oakland Park", mood: "all" }))
+      .toEqual([]);
+    expect(discoverPlaces(catalog, { county: "Broward", city: "Oakland Park", mood: "romantic" }))
+      .toEqual([]);
+  });
+
+  it("shares the general discovery window across categories without a paid boost", () => {
+    const food = Array.from({ length: 8 }, (_, index) => ({
+      ...catalog[0], slug: "food-" + index,
+    }));
+    const result = discoverPlaces([...food, catalog[2], catalog[3]], { county: "all", mood: "all" });
+    expect(result).toHaveLength(5);
+    expect(result.slice(0, 3).map((place) => place.category)).toEqual([
+      "Food & Restaurants", "Events / Attractions", "Shopping & Local Finds",
+    ]);
+  });
+
   it("caps results to five even if callers request more", () => {
     const longCatalog = Array.from({ length: 12 }, (_, index) => ({
       ...catalog[0], slug: "catalog-" + index,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { discoverPlaces, surprisePlace, type DiscoveryPlace } from "./rlgRideDiscovery";
+import { discoverPlaces, discoveryPool, surprisePlace, type DiscoveryPlace } from "./rlgRideDiscovery";
+import { FOUNDING_CANDIDATES, approvedFoundingCandidates, foundingCollectionEnabled, toFoundingDiscoveryPlace } from "./rlgFoundingCollection";
 
 const catalog: DiscoveryPlace[] = [
   { slug: "sanguich-calle-ocho", name: "Sanguich", description: "Sandwiches", category: "Food & Restaurants",
@@ -57,6 +58,36 @@ describe("ride-connected local discovery editorial selector", () => {
       ...catalog[0], slug: "catalog-" + index,
     }));
     expect(discoverPlaces(longCatalog, { county: "all", mood: "all", limit: 100 })).toHaveLength(5);
+  });
+
+  it("rotates every eligible listing before repeating, even beyond the first five", () => {
+    const all = Array.from({ length: 12 }, (_, index) => ({ ...catalog[0], slug: "pool-" + index }));
+    const eligible = discoveryPool(all, { county: "all", mood: "all" });
+    const cycle = eligible.map((_, i) => surprisePlace(eligible, i)?.slug);
+    expect(new Set(cycle).size).toBe(12);
+    expect(surprisePlace(eligible, 12)?.slug).toBe(cycle[0]);
+    expect(discoverPlaces(all, { county: "all", mood: "all" })).toHaveLength(5);
+  });
+
+  it("keeps the founding shortlist unpublished without explicit current approval", () => {
+    expect(FOUNDING_CANDIDATES).toHaveLength(12);
+    expect(new Set(FOUNDING_CANDIDATES.map((p) => p.slug)).size).toBe(12);
+    expect(approvedFoundingCandidates(new Set())).toEqual([]);
+    const approved = approvedFoundingCandidates(new Set(["foxy-studio", "unrelated"]));
+    expect(approved.map((p) => p.slug)).toEqual(["foxy-studio"]);
+    const place = toFoundingDiscoveryPlace(approved[0]);
+    const unapproved = { ...place, slug: "unapproved", partnerApproved: false };
+    expect(discoveryPool([place, unapproved, ...catalog], { county: "all", mood: "creative", collection: "founding" })).toEqual([place]);
+    expect(foundingCollectionEnabled("preview", "production")).toBe(false);
+    expect(foundingCollectionEnabled("preview", "preview")).toBe(true);
+    expect(foundingCollectionEnabled(undefined, "preview")).toBe(false);
+  });
+
+  it("supports creative, cultural, beauty and nature moods", () => {
+    const sample = FOUNDING_CANDIDATES.map(toFoundingDiscoveryPlace);
+    for (const [mood, slug] of [["creative","foxy-studio"],["cultural","found-sound-records"],["beauty","royal-trends-natural-hair-salon"],["nature","salty-soul-adventures"]] as const) {
+      expect(discoveryPool(sample, { county: "all", mood }).some((p) => p.slug === slug)).toBe(true);
+    }
   });
 
   it("rotates Surprise Me only through eligible results and safely handles empty pools", () => {

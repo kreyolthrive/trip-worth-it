@@ -1,6 +1,4 @@
 import "server-only";
-import { createHmac } from "node:crypto";
-import type { DiscoveryFeedback } from "./rlgDiscoveryFeedback";
 
 /** Deliberately local-only until isolated data replay and pilot release authorization. */
 export function discoveryFeedbackConfig() {
@@ -20,23 +18,6 @@ export function discoveryFeedbackConfig() {
 }
 type Config = NonNullable<ReturnType<typeof discoveryFeedbackConfig>>;
 type FeedbackSummary = { responses: number; novelty_answered: number; new_business: number; known_learned: number; not_this_time: number; intent_answered: number; intent_yes: number; intent_maybe: number; intent_no: number };
-
-export async function saveDiscoveryFeedback(config: Config, proof: string, feedback: DiscoveryFeedback) {
-  // Domain-separated receipt, not an identity or financial artifact. Stable for
-  // this QA cookie and business; refreshed QR sessions can produce another response.
-  const receipt = createHmac("sha256",config.signingKey)
-    .update(JSON.stringify(["discovery-feedback-v1",config.runId,proof,feedback.businessSlug])).digest("hex");
-  const response = await fetch(config.url + "/rlg_discovery_feedback_qa?on_conflict=receipt", {
-    method: "POST",
-    headers: {apikey:config.key, Authorization:"Bearer "+config.key, "Content-Type":"application/json", Prefer:"resolution=ignore-duplicates,return=representation"},
-    body: JSON.stringify({receipt,test_run_id:config.runId,business_slug:feedback.businessSlug,novelty:feedback.novelty,intent:feedback.intent}),
-    cache:"no-store",signal:AbortSignal.timeout(3500),
-  });
-  if (!response.ok) throw new Error("Feedback storage unavailable");
-  const rows: unknown = await response.json();
-  if (!Array.isArray(rows) || rows.length > 1 || (rows.length === 1 && rows[0]?.receipt !== receipt)) throw new Error("Feedback storage returned unexpected response");
-  return rows.length === 1 ? "recorded" : "already_recorded";
-}
 
 export async function readDiscoveryFeedbackSummary(config: Config): Promise<FeedbackSummary> {
   const fields = ["responses","novelty_answered","new_business","known_learned","not_this_time","intent_answered","intent_yes","intent_maybe","intent_no"] as const;

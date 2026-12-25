@@ -1,18 +1,19 @@
--- Disposable QA only. This is NOT a hosted migration or production release.
+-- Disposable local replay only. Apply after tests/db/rlg-pilot-feedback-local-qa.sql.
+-- This name is now a read-only projection, never a second feedback store.
 begin;
-create table public.rlg_discovery_feedback_qa (
-  receipt text primary key check (receipt ~ '^[a-f0-9]{64}$'),
-  test_run_id uuid not null,
-  business_slug text not null check (business_slug ~ '^[a-z0-9][a-z0-9-]{0,99}$'),
-  novelty text check (novelty in ('new','known_learned','not_this_time')),
-  intent text check (intent in ('yes','maybe','no')),
-  created_at timestamptz not null default now(),
-  check (novelty is not null or intent is not null)
-);
-alter table public.rlg_discovery_feedback_qa enable row level security;
-revoke all on public.rlg_discovery_feedback_qa from public, anon, authenticated, rlg_qa_auditor, service_role;
-grant select, insert on public.rlg_discovery_feedback_qa to service_role;
-create index on public.rlg_discovery_feedback_qa(test_run_id);
+create view public.rlg_discovery_feedback_qa with (security_invoker=true,security_barrier=true) as
+select idempotency_key as receipt,test_run_id,business_slug,
+ case answers->>'newDiscovery'
+   when 'yes' then 'new'
+   when 'known_learned' then 'known_learned'
+   when 'already_knew' then 'not_this_time'
+   when 'no' then 'not_this_time'
+ end as novelty,
+ answers->>'visitIntent' as intent,occurred_at as created_at
+from public.rlg_pilot_feedback
+where is_qa=true and kind='passenger' and business_slug is not null;
+revoke all on public.rlg_discovery_feedback_qa from public,anon,authenticated,rlg_qa_auditor,service_role;
+grant select on public.rlg_discovery_feedback_qa to service_role;
 create view public.rlg_discovery_feedback_summary_qa with (security_invoker = true) as
 select test_run_id, count(*) as responses,
  count(novelty) as novelty_answered,

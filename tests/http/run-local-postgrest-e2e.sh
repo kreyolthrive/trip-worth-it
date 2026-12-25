@@ -16,6 +16,8 @@ for file in tests/db/rlg-pr10-local-fixture.sql \
   tests/http/rlg-merchant-grant-hash.mjs \
   tests/http/rlg-merchant-grant-hash.test.mjs \
   docs/qa/rlg-publication-latest-review-local-patch.sql \
+  tests/db/rlg-pilot-feedback-local-qa.sql \
+  tests/db/rlg-pilot-impact-local-qa.sql \
   docs/qa/rlg-discovery-feedback-local-patch.sql \
   docs/qa/rlg-merchant-checkin-local-patch.sql \
   tests/db/rlg-merchant-checkin-readback.sql \
@@ -99,6 +101,8 @@ apply tests/db/rlg-pr10-local-fixture.sql
 apply supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql
 apply supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql
 apply docs/qa/rlg-publication-latest-review-local-patch.sql
+apply tests/db/rlg-pilot-feedback-local-qa.sql
+apply tests/db/rlg-pilot-impact-local-qa.sql
 apply docs/qa/rlg-discovery-feedback-local-patch.sql
 apply docs/qa/rlg-merchant-checkin-local-patch.sql
 MERCHANT_TOKEN="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64url"))')"
@@ -120,14 +124,58 @@ SQL
 
 # Feedback is a separate QA-only table; anonymous clients and authenticated users cannot access it.
 FEEDBACK_GRANTS="$(docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc "
-select (select relrowsecurity from pg_class where oid='public.rlg_discovery_feedback_qa'::regclass)
- and has_table_privilege('service_role','public.rlg_discovery_feedback_qa','INSERT')
+select (select relrowsecurity from pg_class where oid='public.rlg_pilot_feedback'::regclass)
+ and has_table_privilege('service_role','public.rlg_pilot_feedback','INSERT')
+ and not has_table_privilege('service_role','public.rlg_discovery_feedback_qa','INSERT')
+ and (select relkind='v' from pg_class where oid='public.rlg_discovery_feedback_qa'::regclass)
  and not has_table_privilege('service_role','public.rlg_discovery_feedback_qa','UPDATE')
+ and not has_table_privilege('service_role','public.rlg_discovery_feedback_qa','DELETE')
+ and not has_any_column_privilege('service_role','public.rlg_discovery_feedback_qa','INSERT')
+ and not has_any_column_privilege('service_role','public.rlg_discovery_feedback_qa','UPDATE')
  and not has_table_privilege('anon','public.rlg_discovery_feedback_qa','INSERT')
  and not has_table_privilege('authenticated','public.rlg_discovery_feedback_qa','SELECT')
  and not has_table_privilege('anon','public.rlg_discovery_feedback_summary_qa','SELECT');")"
 [[ "$FEEDBACK_GRANTS" == "t" ]] || { echo "[E2E] FAIL feedback grants/RLS preflight" >&2; exit 1; }
-echo "[E2E] PASS separate QA feedback grants and RLS preflight"
+echo "[E2E] PASS canonical QA feedback grants, read-only projection and RLS preflight"
+
+# Test the actual SQL privilege boundary using only non-computed projection
+# columns, so a computed-column error cannot mask a missing write restriction.
+if ! docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa <<'SQL' > "$TMP/legacy-denial.log" 2>&1
+begin;
+set local role service_role;
+do $legacy$
+begin
+  begin
+    insert into public.rlg_discovery_feedback_qa(receipt,test_run_id,business_slug)
+    values (repeat('a',64),'00000000-0000-4000-8000-000000000001','legacy-qa-probe');
+    raise exception 'legacy projection unexpectedly accepted an insert';
+  exception when insufficient_privilege then
+    if position('rlg_discovery_feedback_qa' in SQLERRM) = 0 then
+      raise;
+    end if;
+  end;
+end;
+$legacy$;
+rollback;
+SQL
+then
+ cat "$TMP/legacy-denial.log" >&2
+ exit 1
+fi
+echo "[E2E] PASS service_role SQL legacy projection insert denied (42501)"
+
+IMPACT_PROBE="$(docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc "
+select has_table_privilege('service_role','public.rlg_pilot_impact_qa','SELECT')
+ and not has_table_privilege('service_role','public.rlg_pilot_impact_qa','INSERT')
+ and not has_table_privilege('service_role','public.rlg_pilot_impact_qa','UPDATE')
+ and not has_table_privilege('service_role','public.rlg_pilot_impact_qa','DELETE')
+ and not has_table_privilege('anon','public.rlg_pilot_impact_qa','SELECT')
+ and not has_table_privilege('authenticated','public.rlg_pilot_impact_qa','SELECT')
+ and not has_table_privilege('rlg_qa_auditor','public.rlg_pilot_impact_qa','SELECT')
+ and (select count(*)=0 from public.rlg_pilot_impact_qa);
+")"
+[[ "$IMPACT_PROBE" == "t" ]] || { echo "[E2E] FAIL QA impact view privileges" >&2; exit 1; }
+echo "[E2E] PASS QA impact view server-read-only privileges and initial empty snapshot"
 
 # Real SQL grants/RLS probe, not a source-text assertion. This deliberate
 # non-login role may read queue metadata but cannot see owner contact data,
@@ -239,6 +287,7 @@ echo "[E2E] PostgREST responded on loopback"
 # Temporary in-memory credentials for local /internal HTTP access only.
 INTERNAL_USER="rlg-qa-operator"
 INTERNAL_PASS="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(24).toString("hex"))')"
+FEEDBACK_DRIVER_KEY="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(48).toString("hex"))')"
 OPERATOR_ASSERTION_KEY="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(48).toString("hex"))')"
 
 # Only the Next server receives the ephemeral QA JWT; no keys are committed or printed.
@@ -251,6 +300,7 @@ env -u VERCEL -u VERCEL_ENV \
  RLG_PREVIEW_SUPABASE_REF= RLG_PRODUCTION_SUPABASE_REF= \
  RLG_INTERNAL_USERNAME="$INTERNAL_USER" RLG_INTERNAL_PASSWORD="$INTERNAL_PASS" \
  RLG_LOCAL_OPERATOR_ASSERTION_KEY="$OPERATOR_ASSERTION_KEY" \
+ RLG_FEEDBACK_QA=DISPOSABLE_LOCAL_ONLY RLG_FEEDBACK_DRIVER_QA_KEY="$FEEDBACK_DRIVER_KEY" \
  node_modules/.bin/next start -H 127.0.0.1 -p "$APP_PORT" > "$TMP/next.log" 2>&1 &
 APP_PID=$!
 ready=0
@@ -266,18 +316,19 @@ RLG_LOCAL_APP_BASE="http://127.0.0.1:$APP_PORT" \
  RLG_LOCAL_JWT="$JWT" RLG_LOCAL_QA_RUN_ID="$QA_RUN_ID" \
  RLG_LOCAL_INTERNAL_USER="$INTERNAL_USER" RLG_LOCAL_INTERNAL_PASS="$INTERNAL_PASS" \
  RLG_LOCAL_OPERATOR_ASSERTION_KEY="$OPERATOR_ASSERTION_KEY" \
+ RLG_FEEDBACK_DRIVER_QA_KEY="$FEEDBACK_DRIVER_KEY" \
  RLG_LOCAL_MERCHANT_TOKEN="$MERCHANT_TOKEN" RLG_LOCAL_MERCHANT_DUP_TOKEN="$DUP_TOKEN" RLG_LOCAL_MERCHANT_REVOKED_TOKEN="$REVOKED_TOKEN" \
  node tests/http/rlg-local-postgrest-journey.mjs || { echo "[E2E] Next server last messages:" >&2; tail -n 25 "$TMP/next.log" >&2; exit 1; }
 # A separate direct SQL connection, not the application or PostgREST, verifies
 # the actual persisted rows and terminal lifecycle before disposing of the DB.
 READBACK="$(docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 -v qa_run_id="$QA_RUN_ID" -U postgres -d rlg_pr10_qa -Atq < tests/db/rlg-local-postgrest-readback.sql)"
 printf '%s\n' "$READBACK" | sed 's/^/[E2E SQL] /'
-EXPECTED_READBACK="$(printf '%s\n' placement_events=PASS assignment_history=PASS revoked_placement=PASS operator_lifecycle_audit=PASS feedback_answers=PASS feedback_denominators=PASS no_public_feedback_access=PASS)"
+EXPECTED_READBACK="$(printf '%s\n' placement_events=PASS assignment_history=PASS revoked_placement=PASS operator_lifecycle_audit=PASS feedback_answers=PASS feedback_denominators=PASS no_public_feedback_access=PASS canonical_feedback=PASS)"
 if [[ "$READBACK" != "$EXPECTED_READBACK" ]]; then
  echo "[E2E] FAIL independent PostgreSQL readback" >&2
  exit 1
 fi
-echo "[E2E] PASS independent PostgreSQL readback (7/7 assertions)"
+echo "[E2E] PASS independent PostgreSQL readback (8/8 assertions)"
 MERCHANT_READBACK="$(docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 -v qa_run_id="$QA_RUN_ID" -U postgres -d rlg_pr10_qa -Atq < tests/db/rlg-merchant-checkin-readback.sql)"
 printf '%s\n' "$MERCHANT_READBACK" | sed 's/^/[E2E SQL] /'
 [[ "$MERCHANT_READBACK" == "$(printf '%s\n' merchant_answers=PASS merchant_permissions=PASS)" ]] || { echo "[E2E] FAIL merchant evidence readback" >&2; exit 1; }

@@ -1,0 +1,8 @@
+# Unified pilot integration candidate (disposable local QA only)
+Base: PR #19 at 22a0f1914ee7b86ace7cd51ebe67d6a1fc3c1df9. Includes local feedback and impact work from e78dee3.
+- Retain mission-driven QR landing, card generator, nomination, rotation, merchant account and weekly merchant check-ins.
+- Canonical passenger/driver survey writer: /api/pilot-feedback and rlg_pilot_feedback. Business feedback requires current publication approval. Four required passenger answers on optional survey submission. Old /api/discovery/feedback is retired (404, no writes).
+- rlg_discovery_feedback_qa is now a read-only projection **on a fresh disposable database only**; no second feedback store. Its older reporting model combines already_knew and no into not_this_time, while the all-run internal overview distinguishes them. Legacy per-question calculations remain useful for read-only reporting, but new submissions have all questions answered.
+- /internal/pilot-impact = all-run summary, guide/business/driver separately; /internal/merchant-impact = approved business rolling 30-day report/CSV; merchant weekly check-ins remain distinct self-reported observations.
+- No existing hosted data migration or legacy survey import. Do not apply these SQL files to any hosted database. Do not drop legacy hosted relations.
+- Locally run node --test tests/feedback/run-local-feedback-tests.mjs; npm run build; bash tests/http/run-local-postgrest-e2e.sh. Integrated acceptance requires actual full build and disposable PostgreSQL results, including denial/readback and merchant-specific output. No authorization to deploy or pilot.

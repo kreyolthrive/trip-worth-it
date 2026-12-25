@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
-import DiscoveryFeedback from "./DiscoveryFeedback";
+import PilotFeedbackForm from "./PilotFeedbackForm";
 import {
   DISCOVERY_MOODS, discoveryPool, surprisePlace,
   type DiscoveryCounty, type DiscoveryMood, type DiscoveryPlace,
@@ -33,7 +33,8 @@ export default function RideDiscoveryExperience({ places, feedbackEnabled = fals
     .map((place) => place.city))].sort((a, b) => a.localeCompare(b)), [places, county, collection]);
   const eligible = useMemo(() => discoveryPool(places, { county, city, mood, collection, rotation }), [places, county, city, mood, collection, rotation]);
   const matched = eligible.slice(page * 5, page * 5 + 5);
-  const feedbackPlace = eligible.find(place => place.slug === feedbackSlug);
+  const surveyBusinesses = eligible.filter(place => place.partnerApproved);
+  const feedbackPlace = surveyBusinesses.find(place => place.slug === feedbackSlug);
   const surprise = surpriseIndex === null ? null : surprisePlace(eligible, surpriseIndex);
 
   function resetResults() {
@@ -144,8 +145,8 @@ export default function RideDiscoveryExperience({ places, feedbackEnabled = fals
             <p className="mt-1 text-sm text-slate-700">{surprise.city} · {surprise.category}</p>
             {surprise.whyDiscover && <p className="mt-2 text-sm text-slate-700">{surprise.whyDiscover}</p>}
             <p className="mt-2 text-xs text-slate-600">{surprise.partnerApproved ? "Approved pilot participant" : "Independent public listing · Not a pilot partner"}</p>
-            <a className="mt-3 inline-flex min-h-10 items-center font-bold text-emerald-900 underline underline-offset-4" href={`/go/${encodeURIComponent(surprise.slug)}`} target="_blank" rel="noopener noreferrer" onClick={()=>surveyVisible && setFeedbackSlug(surprise.slug)}>Explore this place</a>
-            {surveyVisible && <a href="#passenger-feedback" onClick={()=>setFeedbackSlug(surprise.slug)} className="ml-4 inline-flex min-h-11 items-center text-sm font-semibold text-emerald-900 underline underline-offset-4">Share feedback</a>}
+            <a className="mt-3 inline-flex min-h-10 items-center font-bold text-emerald-900 underline underline-offset-4" href={`/go/${encodeURIComponent(surprise.slug)}`} target="_blank" rel="noopener noreferrer" onClick={()=>surveyVisible && surprise.partnerApproved && setFeedbackSlug(surprise.slug)}>Explore this place</a>
+            {surveyVisible && surprise.partnerApproved && <a href="#passenger-feedback" onClick={()=>setFeedbackSlug(surprise.slug)} className="ml-4 inline-flex min-h-11 items-center text-sm font-semibold text-emerald-900 underline underline-offset-4">Share feedback</a>}
           </div> : null}
           {matched.length===0 ?
             <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-6">
@@ -165,11 +166,11 @@ export default function RideDiscoveryExperience({ places, feedbackEnabled = fals
                     {place.whyDiscover && <p className="mt-2 text-sm leading-6 text-slate-700"><span className="font-bold">Why discover it: </span>{place.whyDiscover}</p>}
                     {place.businessStory && <p className="mt-2 text-sm leading-6 text-slate-700"><span className="font-bold">Business story: </span>{place.businessStory}</p>}
                     <p className="mt-2 text-xs text-slate-500">{place.partnerApproved ? "Approved pilot participant" : "Independent public listing · Not a pilot partner"}</p>
-                    <a href={`/go/${encodeURIComponent(place.slug)}`} target="_blank" rel="noopener noreferrer" onClick={()=>surveyVisible && setFeedbackSlug(place.slug)}
+                    <a href={`/go/${encodeURIComponent(place.slug)}`} target="_blank" rel="noopener noreferrer" onClick={()=>surveyVisible && place.partnerApproved && setFeedbackSlug(place.slug)}
                        className="mt-4 inline-flex min-h-11 items-center rounded-full bg-emerald-950 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-900">
                       Explore this place ↗
                     </a>
-                    {surveyVisible && <a href="#passenger-feedback" onClick={()=>setFeedbackSlug(place.slug)} className="ml-3 inline-flex min-h-11 items-center text-sm font-semibold text-emerald-900 underline underline-offset-4">Share feedback</a>}
+                    {surveyVisible && place.partnerApproved && <a href="#passenger-feedback" onClick={()=>setFeedbackSlug(place.slug)} className="ml-3 inline-flex min-h-11 items-center text-sm font-semibold text-emerald-900 underline underline-offset-4">Share feedback</a>}
 
                   </div>
                 </article>)}
@@ -188,16 +189,10 @@ export default function RideDiscoveryExperience({ places, feedbackEnabled = fals
           <p className="mt-3 text-sm leading-6 text-slate-800">Your support helps us improve your discovery experience and give remarkable local businesses the visibility they deserve.</p>
         </section>
 
-        {surveyVisible && <section id="passenger-feedback" aria-labelledby="passenger-feedback-heading" className="mt-9 scroll-mt-6 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
-          <h2 id="passenger-feedback-heading" className="text-xl font-black">Passenger survey</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">Tell us about a place you discovered. Your feedback is optional.</p>
-          {!feedbackEnabled && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">Survey preview only. Responses are not collected in this environment.</p>}
-          <label htmlFor="feedback-business" className="mt-4 block text-sm font-bold">Which business did you explore?</label>
-          <select id="feedback-business" value={feedbackPlace?.slug ?? ""} onChange={event=>setFeedbackSlug(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
-            <option value="">Choose a business</option>
-            {eligible.map(place=><option key={place.slug} value={place.slug}>{place.name}</option>)}
-          </select>
-          {feedbackPlace && <DiscoveryFeedback key={feedbackPlace.slug} businessSlug={feedbackPlace.slug} businessName={feedbackPlace.name} previewOnly={!feedbackEnabled}/>}
+        {surveyVisible && <section id="passenger-feedback" aria-label="Passenger survey" className="mt-9 scroll-mt-6">
+          <PilotFeedbackForm key={feedbackPlace?.slug ?? "guide"} kind="passenger"
+            businesses={surveyBusinesses.map(place=>({slug:place.slug,name:place.name}))}
+            initialBusinessSlug={feedbackPlace?.slug ?? ""} previewOnly={!feedbackEnabled}/>
         </section>}
 
         <footer className="mt-9 rounded-2xl bg-white p-5 text-sm leading-6 text-slate-600">

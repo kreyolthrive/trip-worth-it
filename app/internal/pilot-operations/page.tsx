@@ -136,6 +136,8 @@ export default async function PilotOperationsPage() {
         <nav className="flex flex-wrap gap-3 text-sm font-bold">
           <a href="/internal/pilot-review-qa" className="rounded-lg border bg-white px-4 py-3">Disposable QA review decisions</a>
           <a href="/internal/placements" className="rounded-lg border bg-white px-4 py-3">QA placement inventory</a>
+          <a href="/internal/pilot-impact" className="rounded-lg border bg-white px-4 py-3">QA pilot evidence overview</a>
+          <a href="/internal/merchant-impact" className="rounded-lg border bg-white px-4 py-3">Approved merchant impact reports</a>
           <a href="/internal/qa-placement-evidence" className="rounded-lg border bg-white px-4 py-3">QA QR evidence</a>
           <a href="/business-pilot" className="rounded-lg border bg-white px-4 py-3">Business application</a>
           <a href="/driver-survey" className="rounded-lg border bg-white px-4 py-3">Driver feedback</a>

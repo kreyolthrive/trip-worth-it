@@ -37,6 +37,7 @@ export default async function MerchantImpactPage({searchParams}:{searchParams:Pr
         <p className="text-xs text-slate-600">The download refreshes the reporting window at export time.</p>
       </section>}
       <section className="rounded-[2rem] border bg-white p-5"><h2 className="text-lg font-bold">Evidence not collected in this report</h2><ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-700">{pendingImpactMetrics.map(metric=><li key={metric}>{metric}</li>)}</ul></section>
+      <a className="block font-semibold underline" href="/internal/pilot-impact">Open all-run QA evidence (guide, business, driver)</a>
       <a className="font-semibold underline" href="/internal/discovery-feedback">Back to discovery feedback</a>
     </div>
   </main>;

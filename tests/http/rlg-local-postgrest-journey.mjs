@@ -4,6 +4,9 @@
 import assert from "node:assert/strict";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { waitForReportWindow } from "./rlg-report-clock.mjs";
+import { issueDriverInvitation, utcWeek } from "../../lib/rlgFeedbackAuthority.ts";
+import { IMPACT_FIELDS, parseQaImpactRows } from "../../lib/rlgPilotImpact.ts";
+import { summarizeQaFeedback } from "../../lib/rlgPilotFeedback.ts";
 
 const { RLG_LOCAL_APP_BASE:app, RLG_LOCAL_API_BASE:api, RLG_LOCAL_JWT:jwt,
   RLG_LOCAL_QA_RUN_ID:runId } = process.env;
@@ -15,6 +18,8 @@ const driverA="11111111-1111-4111-8111-111111111111";
 const driverB="22222222-2222-4222-8222-222222222222";
 const business="the-compere-touch";
 const cookieName="rlg_verified_placement";
+const feedbackKey=process.env.RLG_FEEDBACK_DRIVER_QA_KEY;
+if (!feedbackKey || feedbackKey.length<48 || feedbackKey===jwt) stop("Separate disposable driver invitation key required");
 const token=randomBytes(32).toString("base64url");
 const hash=createHash("sha256").update(token).digest("hex");
 
@@ -38,11 +43,30 @@ async function rpc(action, placementId, driverId, tokenHash=null) {
 async function browser(path, cookie=""){
  return fetch(app+path,{redirect:"manual",headers:cookie?{Cookie:cookie}:{},cache:"no-store"});
 }
-async function feedback(cookie, answers={businessSlug:business,novelty:"new",intent:"yes"}) {
- return fetch(app+"/api/discovery/feedback",{method:"POST",headers:{"Content-Type":"application/json",Origin:app,...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(answers)});
+const passengerInput={kind:"passenger",businessSlug:null,answers:{newDiscovery:"yes",visitIntent:"yes",usefulness:"very",returnIntent:"yes"}};
+const driverInput={kind:"driver",businessSlug:null,answers:{noticedScans:"occasionally",voluntaryInterest:"yes",displayPracticality:"very",continueDisplay:"yes",observedCard:"a"}};
+function invite(placementId,assignmentId,driverId){
+ const now=Date.now();
+ return issueDriverInvitation({audience:"rlg-driver-weekly-qa",placementId,assignmentId,driverId,campaignCode:"miami_qa",week:utcWeek(now),expiresAt:now+600000},feedbackKey);
+}
+function feedback(input,{cookie="",invitation="",origin=app}={}){
+ return fetch(app+"/api/pilot-feedback",{method:"POST",redirect:"manual",headers:{
+  "Content-Type":"application/json",Origin:origin,...(cookie?{Cookie:cookie}:{}),
+  ...(invitation?{Authorization:"Bearer "+invitation}:{})
+ },body:JSON.stringify(input)});
 }
 async function feedbackRows(){
- return rest("/rlg_discovery_feedback_qa?select=business_slug,novelty,intent&test_run_id=eq."+encodeURIComponent(runId));
+ return rest("/rlg_pilot_feedback?select=*&test_run_id=eq."+encodeURIComponent(runId));
+}
+function deniedWrite(res,label){
+ assert([400,401,403,409,422].includes(res.status),label+" must be rejected; HTTP "+res.status);
+ console.log("[QA HTTP] PASS "+label+" HTTP "+res.status);
+}
+async function rawFeedback(record){
+ return fetch(api+"/rlg_pilot_feedback",{method:"POST",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify(record)});
+}
+async function businessFeedbackRows(){
+ return rest("/rlg_discovery_feedback_qa?select=business_slug,novelty,intent&test_run_id=eq."+encodeURIComponent(runId)+"&order=created_at.asc");
 }
 async function events(){
  return rest("/rlg_placement_events?select=placement_id,assignment_id,driver_id,event_type,business_slug,is_qa,test_run_id&test_run_id=eq."+encodeURIComponent(runId));
@@ -80,6 +104,7 @@ try{
  status(await fetch(impactUrl,{redirect:"manual"}),401,"anonymous merchant dashboard denied");
  status(await fetch(impactCsvUrl,{redirect:"manual"}),401,"anonymous merchant export denied");
  status(await fetch(feedbackReportUrl,{redirect:"manual"}),401,"anonymous feedback report denied");
+ status(await fetch(app+"/internal/pilot-impact",{redirect:"manual"}),401,"anonymous pilot evidence overview denied");
  const forbidden=await fetch(opsUrl,{redirect:"manual"});
  status(forbidden,401,"anonymous pilot operations denied");
  const wrong=await fetch(opsUrl,{redirect:"manual",headers:{
@@ -416,7 +441,12 @@ try{
  const discovery=await browser("/discover",cookie);
  status(discovery,200,"QR passenger discovery landing");
  const discoveryHtml=await discovery.text();
- assert(discoveryHtml.includes("Discover extraordinary local businesses you might otherwise never find."),"passenger promise on QR landing");
+ // Assert the actual mission-led copy introduced by the seatback-card branch.
+ // Ignore embedded scripts so the promise must appear in rendered markup.
+ const landingMarkup=discoveryHtml.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"");
+ assert(landingMarkup.includes("Great businesses deserve to be discovered."),"mission headline on QR landing");
+ assert(landingMarkup.includes("We champion their work, regardless of their marketing budget."),"independent entrepreneur promise on QR landing");
+ assert(landingMarkup.includes("Discover extraordinary places you might otherwise never find."),"passenger promise on QR landing");
  assert(discoveryHtml.includes("/go/"+business),"approved QA listing has an outbound link in general discovery");
  assert(discoveryHtml.includes("/miami?view=all"),"discovery links directly to full directory without redirect loop");
  assert(discoveryHtml.includes("Approved pilot participant"),"current approval status visible in discovery");
@@ -424,6 +454,64 @@ try{
  const unapprovedFoundingAction=await browser("/go/foxy-studio",cookie);
  status(unapprovedFoundingAction,404,"unapproved founding candidate outbound denied");
  console.log("[QA HTTP] PASS actual discovery landing and fail-closed founding collection");
+ // Real feedback submits against the actual route and PostgreSQL table. All
+ // identities, credentials, and form responses below are synthetic.
+ assert(discoveryHtml.includes("Help us support local businesses."),"passenger merchant-support reminder must render in local QA");
+ const driverPage=await browser("/driver-weekly-feedback");
+ status(driverPage,200,"private-invitation driver feedback page");
+ assert((await driverPage.text()).includes("Your weekly driver check-in"),"driver check-in form must render");
+ const beforeFeedback=await feedbackRows();
+ assert.equal(beforeFeedback.length,0,"fresh QA run starts without surveys");
+ const invitationA=invite(placementId,assignmentA,driverA);
+ status(await feedback(passengerInput),401,"passenger feedback without QR proof");
+ status(await feedback(passengerInput,{cookie,origin:"https://untrusted.invalid"}),403,"cross-origin feedback denied");
+ status(await feedback({...passengerInput,businessSlug:"foxy-studio"},{cookie}),403,"unapproved business feedback denied");
+ status(await feedback(driverInput,{cookie}),401,"passenger proof cannot authorize driver check-in");
+ status(await feedback(driverInput,{invitation:"forged.invalid"}),401,"forged driver invitation denied");
+ assert.equal((await feedbackRows()).length,0,"rejected surveys must not persist");
+ const earliest=Date.now();
+ const savedGuide=await feedback(passengerInput,{cookie});
+ status(savedGuide,201,"guide feedback persisted");
+ assert.equal((await savedGuide.json()).recorded,true);
+ status(await feedback(passengerInput,{cookie}),409,"guide feedback retry deduplicated");
+ const merchantInput={...passengerInput,businessSlug:business,answers:{...passengerInput.answers,newDiscovery:"yes"}};
+ status(await feedback(merchantInput,{cookie}),201,"approved business feedback persisted separately");
+ status(await feedback(merchantInput,{cookie}),409,"merchant feedback retry deduplicated");
+ status(await feedback(driverInput,{invitation:invitationA}),201,"driver weekly check-in persisted");
+ status(await feedback(driverInput,{invitation:invitationA}),409,"driver weekly retry deduplicated");
+ let surveyRows=await feedbackRows();
+ assert.equal(surveyRows.length,3,"exactly two passenger subjects and one weekly check-in");
+ assert(surveyRows.every(r=>r.placement_id===placementId&&r.assignment_id===assignmentA&&r.driver_id===driverA&&r.campaign_code==="miami_qa"&&r.is_qa===true&&r.test_run_id===runId));
+ assert(surveyRows.every(r=>Date.parse(r.occurred_at)>=earliest-1000&&Date.parse(r.occurred_at)<=Date.now()+1000),"server timestamps must be recent");
+ assert.equal(surveyRows.filter(r=>r.kind==="passenger"&&r.business_slug===null).length,1);
+ assert.equal(surveyRows.filter(r=>r.kind==="passenger"&&r.business_slug===business).length,1);
+ assert.equal(surveyRows.filter(r=>r.kind==="driver"&&r.business_slug===null).length,1);
+ assert.deepEqual(surveyRows.find(r=>r.kind==="passenger"&&r.business_slug===null).answers,passengerInput.answers);
+ assert.deepEqual(surveyRows.find(r=>r.kind==="passenger"&&r.business_slug===business).answers,merchantInput.answers);
+ assert.deepEqual(surveyRows.find(r=>r.kind==="driver").answers,driverInput.answers);
+ console.log("[QA HTTP] PASS independent database readback, attribution, answers and server timestamps");
+
+ // Direct PostgREST probes bypass the app to exercise database grants and triggers.
+ const anonymousFeedback=await fetch(api+"/rlg_pilot_feedback?select=kind");
+ assert([401,403].includes(anonymousFeedback.status),"anonymous survey reads must be denied");
+ console.log("[QA HTTP] PASS anonymous survey reads denied");
+ const baseFeedback=surveyRows.find(r=>r.kind==="passenger"&&r.business_slug===null);
+ const freshFeedback=overrides=>({...baseFeedback,idempotency_key:randomBytes(32).toString("hex"),...overrides});
+ deniedWrite(await rawFeedback(freshFeedback({driver_id:driverB})),"database rejects mismatched driver");
+ deniedWrite(await rawFeedback(freshFeedback({is_qa:false})),"database rejects non-QA survey");
+ deniedWrite(await rawFeedback(freshFeedback({business_slug:"foxy-studio"})),"database rejects unapproved business");
+ deniedWrite(await rawFeedback(freshFeedback({answers:{...passengerInput.answers,newDiscovery:"invented"}})),"database rejects invalid answers");
+ for(const [method,body] of [["PATCH",JSON.stringify({answers:{...passengerInput.answers,returnIntent:"no"}})],["DELETE",undefined]]){
+  const mutation=await fetch(api+"/rlg_pilot_feedback?idempotency_key=eq."+baseFeedback.idempotency_key,{method,headers,body});
+  assert([401,403].includes(mutation.status),"service-role "+method+" on survey evidence must be denied");
+  console.log("[QA HTTP] PASS service-role "+method+" denied");
+ }
+ assert.equal((await feedbackRows()).length,3,"database denials preserve exactly three survey records");
+ // A synthetic observation from another disposable run must not enter this run's report.
+ const otherRunId=randomUUID();
+ status(await rawFeedback(freshFeedback({test_run_id:otherRunId})),201,"separate QA run fixture");
+ assert.equal((await feedbackRows()).length,3,"run-scoped survey rows remain unchanged");
+
  const scanAgain=await browser("/p/"+token);
  status(scanAgain,303,"repeat scan");
  let rows=await events();
@@ -443,19 +531,14 @@ try{
  }
  rows=await events();validateEventSet(rows,placementId,assignmentA,1,1);
  console.log("[QA HTTP] PASS verified outbound click persisted and deduplicated");
- status(await feedback(""),403,"feedback without QR proof rejected");
- status(await feedback(cookie,{businessSlug:"foxy-studio",novelty:"new",intent:null}),404,"unapproved founding feedback denied");
- const simultaneousFeedback=await Promise.all([feedback(cookie),feedback(cookie)]);
- assert.deepEqual(simultaneousFeedback.map(res=>res.status).sort(),[200,201],"concurrent identical feedback submits exactly once");
- const concurrentResults=await Promise.all(simultaneousFeedback.map(res=>res.json()));
- assert.deepEqual(concurrentResults.map(result=>result.result).sort(),["already_recorded","recorded"]);
- console.log("[QA HTTP] PASS concurrent feedback stored exactly once");
- const duplicateFeedback=await feedback(cookie,{businessSlug:business,novelty:"not_this_time",intent:"no"});
- status(duplicateFeedback,200,"feedback retry idempotent");
- assert.equal((await duplicateFeedback.json()).result,"already_recorded");
- assert.deepEqual(await feedbackRows(),[{business_slug:business,novelty:"new",intent:"yes"}]);
+ const legacyResponse=await fetch(app+"/api/discovery/feedback",{method:"POST",headers:{"Content-Type":"application/json",Origin:app,Cookie:cookie},body:JSON.stringify({businessSlug:business,novelty:"new",intent:"yes"})});
+ status(legacyResponse,404,"retired duplicate feedback endpoint denied");
+ const simultaneous=await Promise.all([feedback(merchantInput,{cookie}),feedback(merchantInput,{cookie})]);
+ assert.deepEqual(simultaneous.map(x=>x.status),[409,409]);
+ assert.deepEqual(await businessFeedbackRows(),[{business_slug:business,novelty:"new",intent:"yes"}]);
+ assert.equal((await feedbackRows()).length,3,"one canonical business answer; no duplicate writer");
  validateEventSet(await events(),placementId,assignmentA,1,1);
- console.log("[QA HTTP] PASS feedback readback and no attribution events");
+ console.log("[QA HTTP] PASS single-source feedback readback and no attribution events");
  // Revoke merchant approval while the driver placement and cookie remain valid.
  // A subsequent passenger redirect may remain navigable in this draft,
  // but no new QR-attributed business event may be stored.
@@ -476,6 +559,10 @@ try{
  console.log("[QA HTTP] PASS revoked merchant partner claim removed");
  status(await fetch(impactCsvUrl,{redirect:"manual",headers:{Authorization:reviewCredentials}}),404,"withdrawn business impact export denied");
  status(await checkin(merchantToken),403,"withdrawn merchant check-in denied");
+ status(await feedback(merchantInput,{cookie}),403,"withdrawn merchant feedback denied");
+ deniedWrite(await rawFeedback(freshFeedback({business_slug:business})),"database rejects feedback for withdrawn merchant");
+ assert.equal((await feedbackRows()).length,3,"merchant revocation preserves prior feedback");
+
  status(await fetch(merchantCsvUrl,{redirect:"manual",headers:{Authorization:reviewCredentials}}),404,"withdrawn merchant weekly export denied");
  const revokedRows=await rest("/rlg_public_verified_businesses?select=id&slug=eq."+business);
  assert.equal(revokedRows.length,0,"revoked business must disappear from service publication view");
@@ -513,7 +600,10 @@ try{
  status(oldCookieClick,307,"outbound continues after reassignment");
  rows=await events();validateEventSet(rows,placementId,assignmentA,1,1);
  console.log("[QA HTTP] PASS stale driver proof created no post-reassignment event");
- status(await feedback(cookie),403,"stale QR feedback rejected");
+ status(await feedback(merchantInput,{cookie}),403,"stale QR feedback rejected");
+ status(await feedback(driverInput,{invitation:invitationA}),403,"stale weekly driver invitation rejected");
+ deniedWrite(await rawFeedback(freshFeedback({})),"database rejects historical assignment feedback");
+ assert.equal((await feedbackRows()).length,3,"reassignment preserves prior feedback");
 
  // Wait only for the database-issued replacement start instant to become
  // effective on the Next.js clock. Never relax production time-window checks.
@@ -534,15 +624,21 @@ try{
  validateEventSet(rows,placementId,assignmentA,1,1);
  validateEventSet(rows,placementId,assignmentB,1,1);
  console.log("[QA HTTP] PASS reassigned driver generates separately attributed QA evidence");
- status(await feedback(cookieB,{businessSlug:business,novelty:null,intent:"maybe"}),201,"optional question feedback persisted");
+ const invitationB=invite(placementId,assignmentB,driverB);
+ status(await feedback(driverInput,{invitation:invitationB}),201,"replacement driver weekly check-in");
+ status(await feedback(driverInput,{invitation:invitationB}),409,"replacement driver weekly check-in deduplicated");
+ const secondBusiness={...merchantInput,answers:{...merchantInput.answers,newDiscovery:"known_learned",visitIntent:"maybe"}};
+ const simultaneousFeedback=await Promise.all([feedback(secondBusiness,{cookie:cookieB}),feedback(secondBusiness,{cookie:cookieB})]);
+ assert.deepEqual(simultaneousFeedback.map(x=>x.status).sort(),[201,409],"concurrent canonical writes persist exactly once");
+ assert.equal((await feedbackRows()).length,5);
  const summary=await rest("/rlg_discovery_feedback_summary_qa?test_run_id=eq."+encodeURIComponent(runId));
- assert.equal(summary.length,1);assert.equal(summary[0].responses,2);assert.equal(summary[0].novelty_answered,1);assert.equal(summary[0].new_business,1);assert.equal(summary[0].intent_answered,2);assert.equal(summary[0].intent_yes,1);assert.equal(summary[0].intent_maybe,1);
+ assert.equal(summary.length,1);assert.equal(summary[0].responses,2);assert.equal(summary[0].novelty_answered,2);assert.equal(summary[0].new_business,1);assert.equal(summary[0].intent_answered,2);assert.equal(summary[0].intent_yes,1);assert.equal(summary[0].intent_maybe,1);
  console.log("[QA HTTP] PASS independent feedback denominators and aggregate database readback");
  const feedbackReport=await fetch(feedbackReportUrl,{redirect:"manual",headers:{Authorization:reviewCredentials},cache:"no-store"});
  status(feedbackReport,200,"authorized feedback report");
  const reportHtml=(await feedbackReport.text()).replace(/<!--[^]*?-->/g,"");
  assert(reportHtml.includes("Recorded feedback submissions: 2"),"report displays persisted response count");
- assert(reportHtml.includes("1 new / 1 answered"),"report uses novelty answered denominator");
+ assert(reportHtml.includes("1 new / 2 answered"),"report uses novelty answered denominator");
  assert(reportHtml.includes("1 yes / 2 answered"),"report uses intent answered denominator");
  assert(!reportHtml.includes(token)&&!reportHtml.includes(jwt),"report contains no opaque token or JWT");
  console.log("[QA HTTP] PASS operator report displays independent persisted counts");
@@ -566,13 +662,13 @@ try{
 
  const impactExport=await fetch(impactCsvUrl,{redirect:"manual",headers:{Authorization:reviewCredentials},cache:"no-store"});
  const csv=await impactExport.text();
- console.log("[QA HTTP] merchant impact diagnostic: dashboard_status="+impactPage.status+" export_status="+impactExport.status+" has_novelty="+impactHtml.includes("1 of 1 answered")+" has_intent="+impactHtml.includes("1 of 2 answered")+" unavailable="+impactHtml.includes("complete evidence is unavailable")+" csv_novelty="+csv.includes('"new_discovery","1","1"')+" csv_intent="+csv.includes('"visit_or_contact_yes","1","2"'));
- assert(impactHtml.includes("Merchant discovery impact")&&impactHtml.includes("1 of 1 answered")&&impactHtml.includes("1 of 2 answered"),"individual merchant impact shows exact answered denominators");
+ console.log("[QA HTTP] merchant impact diagnostic: dashboard_status="+impactPage.status+" export_status="+impactExport.status+" has_novelty="+impactHtml.includes("1 of 2 answered")+" has_intent="+impactHtml.includes("1 of 2 answered")+" unavailable="+impactHtml.includes("complete evidence is unavailable")+" csv_novelty="+csv.includes('"new_discovery","1","2"')+" csv_intent="+csv.includes('"visit_or_contact_yes","1","2"'));
+ assert(impactHtml.includes("Merchant discovery impact")&&impactHtml.includes("1 of 2 answered")&&impactHtml.includes("1 of 2 answered"),"individual merchant impact shows exact answered denominators");
  status(impactExport,200,"approved merchant CSV report");
  assert(impactExport.headers.get("content-type")?.includes("text/csv"));
  assert(impactExport.headers.get("cache-control")?.includes("no-store"));
  assert(impactExport.headers.get("content-disposition")?.includes("attachment"));
- assert(csv.includes("QA ONLY")&&csv.includes('"new_discovery","1","1"')&&csv.includes('"visit_or_contact_yes","1","2"'),"CSV contains complete persisted feedback and denominators");
+ assert(csv.includes("QA ONLY")&&csv.includes('"new_discovery","1","2"')&&csv.includes('"visit_or_contact_yes","1","2"'),"CSV contains complete persisted feedback and denominators");
  assert(csv.includes('"Merchant-confirmed referrals","Not collected in this report"'));
  assert(!csv.includes(token)&&!csv.includes(jwt)&&!csv.includes(runId),"CSV excludes QA secrets and identifiers");
  status(await fetch(app+"/internal/api/merchant-impact?business=unknown-qa-business",{redirect:"manual",headers:{Authorization:reviewCredentials}}),404,"unapproved business CSV denied");
@@ -587,9 +683,127 @@ try{
  validateEventSet(rows,placementId,assignmentA,1,1);
  validateEventSet(rows,placementId,assignmentB,1,1);
  assert.equal(rows.length,4,"No extra events on revoked proof");
- status(await feedback(cookieB),403,"revoked QR feedback rejected");
- assert.equal((await feedbackRows()).length,2,"revocation creates no additional feedback");
+ status(await feedback(merchantInput,{cookie:cookieB}),403,"revoked QR feedback rejected");
+ status(await feedback(driverInput,{invitation:invitationB}),403,"revoked driver invitation rejected");
+ assert.equal((await businessFeedbackRows()).length,2,"revocation creates no additional business feedback");
+ surveyRows=await feedbackRows();
+ assert.equal(surveyRows.length,5,"revocation preserves five canonical survey records");
+ assert.equal(surveyRows.filter(r=>r.assignment_id===assignmentB).length,2);
+ assert(surveyRows.filter(r=>r.assignment_id===assignmentB).every(r=>r.driver_id===driverB));
+ const report=summarizeQaFeedback(surveyRows,runId);
+ assert.equal(report.guide.responses,1);
+ assert.equal(report.guide.newDiscoveries,1);
+ assert.equal(report.businesses.length,1);
+ assert.equal(report.businesses[0].responses,2);
+ assert.equal(report.businesses[0].newDiscoveries,1);
+ assert.equal(report.businesses[0].learnedSomethingNew,1);
+ assert.equal(report.driverCheckIns.responses,2);
+ assert.equal(report.excluded,0);
+ console.log("[QA HTTP] PASS canonical evidence reconciles all survey subjects");
  console.log("[QA HTTP] PASS revocation blocks new attribution; prior events preserved");
+ const query=new URLSearchParams({select:IMPACT_FIELDS,test_run_id:"eq."+runId,order:"scope.asc,business_slug.asc"});
+ const impactRead=await fetch(api+"/rlg_pilot_impact_qa?"+query.toString(),{headers:{...headers,Prefer:"count=exact"}});
+ status(impactRead,200,"independent aggregate view readback");
+ const impactRows=parseQaImpactRows(await impactRead.json(),runId,impactRead.headers.get("content-range"));
+ assert.equal(impactRows.length,3);
+ const guideImpact=impactRows.find(r=>r.scope==="guide");
+ const merchantImpact=impactRows.find(r=>r.scope==="business");
+ const driverImpact=impactRows.find(r=>r.scope==="driver");
+ assert.equal(guideImpact.raw_scans,2);
+ assert.equal(guideImpact.responses,1);
+ assert.equal(guideImpact.new_discoveries,1);
+ assert.equal(merchantImpact.business_slug,business);
+ assert.equal(merchantImpact.outbound_clicks,2);
+ assert.equal(merchantImpact.responses,2);
+ assert.equal(merchantImpact.known_learned,1);
+ assert.equal(merchantImpact.new_discoveries,1);
+ assert.equal(driverImpact.responses,2);
+ assert.equal(driverImpact.driver_interest,2);
+ assert.equal(driverImpact.driver_continue,2);
+ assert(!JSON.stringify(impactRows).includes(driverA));
+ assert(!JSON.stringify(impactRows).includes("idempotency_key"));
+ const otherView=await rest("/rlg_pilot_impact_qa?select=scope,responses&test_run_id=eq."+otherRunId);
+ assert.deepEqual(otherView,[{scope:"guide",responses:1}]);
+ console.log("[QA HTTP] PASS aggregate reconciliation, distinct scopes, run isolation and no row identity");
+ for(const method of ["PATCH","DELETE"]){
+  const denied=await fetch(api+"/rlg_pilot_impact_qa?test_run_id=eq."+runId,{method,headers,body:method==="PATCH"?JSON.stringify({responses:999}):undefined});
+  const denialBody = await denied.json().catch(() => null);
+  const code = denialBody?.code;
+  const message = String(denialBody?.message ?? "");
+
+  const expected = method === "PATCH"
+    ? "cannot update view"
+    : "cannot delete from view";
+
+  const readOnlyDenial =
+    denied.status === 500 &&
+    code === "55000" &&
+    message.toLowerCase().includes(expected) &&
+    message.includes("rlg_pilot_impact_qa");
+
+  const privilegeDenial =
+    [401,403].includes(denied.status) && code === "42501";
+
+  assert(readOnlyDenial || privilegeDenial,
+    "Unexpected impact mutation response: " + method +
+    " HTTP " + denied.status + " " + (code ?? "no-code") +
+    " " + message);
+
+  const reread = await fetch(
+    api+"/rlg_pilot_impact_qa?"+query.toString(),
+    {headers:{...headers,Prefer:"count=exact"}}
+  );
+  assert.equal(reread.status,200);
+  assert.deepEqual(
+    parseQaImpactRows(await reread.json(),runId,
+      reread.headers.get("content-range")),impactRows
+  );
+  const stable = records => records.map(r=>JSON.stringify(r)).sort();
+  assert.deepEqual(stable(await feedbackRows()),stable(surveyRows));
+  assert.deepEqual(stable(await events()),stable(rows));
+  console.log("[QA HTTP] PASS "+method+
+    " denied; aggregate and underlying evidence unchanged");
+ }
+ // The projection has computed columns as well as explicit read-only grants.
+ // PostgreSQL can reject a legacy payload at either boundary. Require the
+ // exact SQLSTATE/status and view-specific message, not an arbitrary failure.
+ const legacyBefore=await rest("/rlg_discovery_feedback_qa?select=*&order=receipt.asc");
+ const canonicalBefore=await feedbackRows();
+ const eventsBefore=await events();
+ const legacyWrite=await fetch(api+"/rlg_discovery_feedback_qa",{method:"POST",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify({receipt:randomBytes(32).toString("hex"),test_run_id:runId,business_slug:business,novelty:"new",intent:"yes"})});
+ const legacyDenial=await legacyWrite.json().catch(()=>null);
+ const legacyCode=legacyDenial?.code;
+ const legacyMessage=String(legacyDenial?.message ?? "").toLowerCase();
+ const legacyNamed=legacyMessage.includes("rlg_discovery_feedback_qa");
+ const legacyPrivilege=[401,403].includes(legacyWrite.status) &&
+   legacyCode==="42501" && legacyNamed && legacyMessage.includes("permission denied");
+ const legacyComputed=legacyWrite.status===400 && legacyCode==="0A000" &&
+   legacyNamed && /cannot insert into column "(novelty|intent)" of view/.test(legacyMessage);
+ const legacyReadOnly=legacyWrite.status===500 && legacyCode==="55000" &&
+   legacyNamed && legacyMessage.includes("cannot insert into view");
+ const safeLegacyCode=typeof legacyCode==="string" && /^[A-Z0-9]{5,9}$/.test(legacyCode)
+   ? legacyCode : "no-code";
+ console.log("[QA HTTP] legacy POST diagnostic: status="+legacyWrite.status+
+   " code="+safeLegacyCode+" view_named="+legacyNamed+
+   " privilege="+legacyPrivilege+" computed_column="+legacyComputed+
+   " read_only="+legacyReadOnly);
+ assert(legacyPrivilege||legacyComputed||legacyReadOnly,
+   "legacy projection must be non-writable; unexpected HTTP "+
+   legacyWrite.status+" / "+safeLegacyCode);
+ const sortedEvidence=records=>records.map(r=>JSON.stringify(r)).sort();
+ assert.deepEqual(await rest("/rlg_discovery_feedback_qa?select=*&order=receipt.asc"),legacyBefore);
+ assert.deepEqual(sortedEvidence(await feedbackRows()),sortedEvidence(canonicalBefore));
+ assert.deepEqual(sortedEvidence(await events()),sortedEvidence(eventsBefore));
+ assert.equal(canonicalBefore.length,5);
+ assert.equal((await businessFeedbackRows()).length,2);
+ console.log("[QA HTTP] PASS legacy POST denied; projection, canonical feedback and events unchanged");
+ const dashboard=await fetch(app+"/internal/pilot-impact",{redirect:"manual",headers:{Authorization:reviewCredentials},cache:"no-store"});
+ status(dashboard,200,"authorized populated impact dashboard");
+ const overviewHtml=await dashboard.text();
+ for(const label of ["Pilot evidence overview","Business-specific impact","Learned something new","Driver feedback",business]) assert(overviewHtml.includes(label),label+" is visible");
+ for(const privateValue of [driverA,driverB,otherRunId,"Feedback storage is unavailable","Local QA Reviewer"]) assert(!overviewHtml.includes(privateValue),"private or invalid evidence is not rendered");
+ console.log("[QA HTTP] PASS protected dashboard renders persisted aggregate only");
+
  console.log("[QA HTTP] PASS real local Next.js + PostgREST + PostgreSQL integration, QA ONLY");
 }catch(e){
  console.error("[QA HTTP] FAIL "+(e instanceof Error?e.message:String(e)));

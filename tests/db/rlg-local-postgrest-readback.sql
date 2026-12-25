@@ -49,13 +49,13 @@ with run_events as (
   select 5, 'feedback_answers',
     (select count(*) = 2 and count(distinct receipt) = 2
        and count(*) filter (where novelty='new' and intent='yes' and business_slug='the-compere-touch') = 1
-       and count(*) filter (where novelty is null and intent='maybe' and business_slug='the-compere-touch') = 1
+       and count(*) filter (where novelty='known_learned' and intent='maybe' and business_slug='the-compere-touch') = 1
      from run_feedback)
     and (select count(*) = 2 from public.rlg_discovery_feedback_qa)
   union all
   select 6, 'feedback_denominators',
-    (select count(*) = 1 and bool_and(responses=2 and novelty_answered=1 and new_business=1
-      and known_learned=0 and not_this_time=0 and intent_answered=2
+    (select count(*) = 1 and bool_and(responses=2 and novelty_answered=2 and new_business=1
+      and known_learned=1 and not_this_time=0 and intent_answered=2
       and intent_yes=1 and intent_maybe=1 and intent_no=0)
      from public.rlg_discovery_feedback_summary_qa where test_run_id=:'qa_run_id'::uuid)
   union all
@@ -66,6 +66,24 @@ with run_events as (
     and not has_table_privilege('authenticated','public.rlg_discovery_feedback_summary_qa','SELECT')
     and not has_table_privilege('service_role','public.rlg_discovery_feedback_qa','UPDATE')
     and not has_table_privilege('service_role','public.rlg_discovery_feedback_qa','DELETE')
+  union all
+  select 8, 'canonical_feedback',
+    (select relkind='v' from pg_class where oid='public.rlg_discovery_feedback_qa'::regclass)
+    and (select count(*)=5
+      and count(*) filter(where kind='passenger' and business_slug is null)=1
+      and count(*) filter(where kind='passenger' and business_slug='the-compere-touch')=2
+      and count(*) filter(where kind='driver')=2
+      and count(distinct idempotency_key)=5 and bool_and(is_qa)
+      from public.rlg_pilot_feedback where test_run_id=:'qa_run_id'::uuid)
+    and not exists (
+      select 1 from public.rlg_pilot_feedback f
+      left join public.rlg_vehicle_assignments a on a.id=f.assignment_id
+      where f.test_run_id=:'qa_run_id'::uuid and
+        (a.id is null or a.driver_id<>f.driver_id or a.placement_id<>f.placement_id)
+    )
+    and not has_table_privilege('service_role','public.rlg_discovery_feedback_qa','INSERT')
+    and not has_table_privilege('service_role','public.rlg_pilot_feedback','UPDATE')
+    and not has_table_privilege('service_role','public.rlg_pilot_feedback','DELETE')
 )
 select label || '=' || case when passed is true then 'PASS' else 'FAIL' end
 from checks order by n;

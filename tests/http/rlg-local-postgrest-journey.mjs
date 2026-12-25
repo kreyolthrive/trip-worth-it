@@ -3,6 +3,7 @@
 // No Supabase cloud endpoint, payments, production data or real riders.
 import assert from "node:assert/strict";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { waitForReportWindow } from "./rlg-report-clock.mjs";
 
 const { RLG_LOCAL_APP_BASE:app, RLG_LOCAL_API_BASE:api, RLG_LOCAL_JWT:jwt,
   RLG_LOCAL_QA_RUN_ID:runId } = process.env;
@@ -553,8 +554,10 @@ try{
  assert(Array.isArray(probeRows)&&probeRows.length===2,"merchant evidence must contain exactly the two persisted QA rows");
  const exactRange=probe.headers.get("content-range")==="0-1/2";
  assert(exactRange,"merchant evidence exact Content-Range does not match persisted row count");
- const probeNow=Date.now();
- const inWindow=probeRows.filter(row=>Number.isFinite(Date.parse(row.created_at))&&Date.parse(row.created_at)>=probeNow-30*86400000&&Date.parse(row.created_at)<probeNow).length;
+ // The database lives in a VM whose clock can briefly lead the host. Wait only
+ // for the actual persisted timestamps to precede the strict report cutoff.
+ const {waitMs, inWindow}=await waitForReportWindow(probeRows.map(row=>row.created_at));
+ console.log("[QA HTTP] merchant report clock synchronization: waited_ms="+waitMs);
  console.log("[QA HTTP] merchant report probe: persisted=2 complete_range="+exactRange+" in_window="+inWindow);
  assert.equal(inWindow,2,"merchant evidence is outside the local reporting clock/window");
  const impactPage=await fetch(impactUrl,{redirect:"manual",headers:{Authorization:reviewCredentials},cache:"no-store"});

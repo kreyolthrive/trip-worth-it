@@ -11,6 +11,10 @@ for file in tests/db/rlg-pr10-local-fixture.sql \
   supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql \
   supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql \
   tests/http/rlg-local-postgrest-journey.mjs \
+  tests/http/rlg-report-clock.mjs \
+  tests/http/rlg-report-clock.test.mjs \
+  tests/http/rlg-merchant-grant-hash.mjs \
+  tests/http/rlg-merchant-grant-hash.test.mjs \
   docs/qa/rlg-publication-latest-review-local-patch.sql \
   docs/qa/rlg-discovery-feedback-local-patch.sql \
   docs/qa/rlg-merchant-checkin-local-patch.sql \
@@ -73,6 +77,8 @@ const data=b64({alg:"HS256",typ:"JWT"})+"."+b64({role:"service_role",exp:Math.fl
 process.stdout.write(data+"."+createHmac("sha256",process.env.RLG_JWT_SECRET).update(data).digest("base64url"));
 JS
 )"
+node --test tests/http/rlg-report-clock.test.mjs tests/http/rlg-merchant-grant-hash.test.mjs
+
 echo "[E2E] Starting disposable PostgreSQL 17 + PostgREST on local Docker network"
 docker network create "$NET" >/dev/null
 docker run --rm -d --name "$PG" --network "$NET" \
@@ -98,9 +104,14 @@ apply docs/qa/rlg-merchant-checkin-local-patch.sql
 MERCHANT_TOKEN="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64url"))')"
 DUP_TOKEN="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64url"))')"
 REVOKED_TOKEN="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("base64url"))')"
-merchant_hash(){ node -e 'process.stdout.write(require("node:crypto").createHash("sha256").update("rlg-merchant-checkin-v1:"+process.argv[1]).digest("hex"))' "$1"; }
+# Base64url tokens may start with "-" or "_". Pass them on stdin, not as
+# Node options. Hash each separately so set -e/pipefail stops before SQL.
+merchant_hash(){ printf '%s' "$1" | node tests/http/rlg-merchant-grant-hash.mjs; }
+MAIN_HASH="$(merchant_hash "$MERCHANT_TOKEN")"
+DUP_HASH="$(merchant_hash "$DUP_TOKEN")"
+REVOKED_HASH="$(merchant_hash "$REVOKED_TOKEN")"
 docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa \
- -v run="$QA_RUN_ID" -v main_hash="$(merchant_hash "$MERCHANT_TOKEN")" -v dup_hash="$(merchant_hash "$DUP_TOKEN")" -v revoked_hash="$(merchant_hash "$REVOKED_TOKEN")" <<'SQL' > "$TMP/merchant-grants.log"
+ -v run="$QA_RUN_ID" -v main_hash="$MAIN_HASH" -v dup_hash="$DUP_HASH" -v revoked_hash="$REVOKED_HASH" <<'SQL' > "$TMP/merchant-grants.log"
 insert into public.rlg_merchant_checkin_grants_qa(test_run_id,business_slug,week_start,token_hash,expires_at,revoked_at)
 select :'run'::uuid,'the-compere-touch',date_trunc('week',statement_timestamp() at time zone 'UTC')::date-7,token_hash,statement_timestamp()+interval '1 day',revoked_at
 from (values (:'main_hash',null::timestamptz),(:'dup_hash',null::timestamptz),(:'revoked_hash',statement_timestamp())) x(token_hash,revoked_at);

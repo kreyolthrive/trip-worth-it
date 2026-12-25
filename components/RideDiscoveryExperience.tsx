@@ -77,8 +77,8 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
         <section aria-labelledby="discoveries-heading" className="mt-10">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-800">Hidden gems & neighborhood finds</p>
-              <h2 id="discoveries-heading" className="mt-1 text-2xl font-black">A little local inspiration</h2>
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-800">Local discovery preview</p>
+              <h2 id="discoveries-heading" className="mt-1 text-2xl font-black">A few places to explore</h2>
             </div>
             <button type="button" disabled={matched.length===0} onClick={surpriseMe}
               className="min-h-11 rounded-full bg-amber-300 px-5 py-2 font-black text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-50">

@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 type PilotEvent = {
   id: string;
   event_type: string;
@@ -99,7 +101,6 @@ export default async function PilotMetricsPage() {
   const leadStarted = metricCount(events, "lead_started");
   const leadSubmitted = metricCount(events, "lead_submitted");
 
-  const topDrivers = countBy(events, "driver_slug").slice(0, 5);
   const topBusinesses = countBy(
     events.filter((event) => event.business_slug),
     "business_slug"
@@ -123,8 +124,8 @@ export default async function PilotMetricsPage() {
             </h1>
 
             <p className="mt-3 max-w-2xl text-sm font-semibold leading-6 text-slate-600">
-              Track QR scans, guide views, category clicks, business actions,
-              and early proof of rider engagement.
+              Review legacy activity for internal diagnostics only. These events
+              are not verified driver attribution or confirmed conversions.
             </p>
           </div>
 
@@ -135,6 +136,8 @@ export default async function PilotMetricsPage() {
             Business Pilot Page
           </a>
           <a href="/internal/referral-proof" className="inline-flex rounded-full border border-slate-200 bg-white px-5 py-2.5 text-sm font-black text-slate-800 shadow-sm hover:border-cyan-300">Signed Outbound Evidence</a>
+          <a href="/internal/qa-placement-evidence" className="inline-flex rounded-full border border-slate-200 bg-white px-5 py-2.5 text-sm font-black text-slate-800 shadow-sm hover:border-cyan-300">QA Placement Evidence</a>
+          <a href="/internal/pilot-operations" className="inline-flex rounded-full border border-slate-200 bg-white px-5 py-2.5 text-sm font-black text-slate-800 shadow-sm hover:border-cyan-300">Pilot Operations</a>
         </div>
 
         {error ? (
@@ -143,8 +146,17 @@ export default async function PilotMetricsPage() {
           </div>
         ) : null}
 
+        <section className="mt-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm leading-6 text-amber-950">
+          <p className="font-black">Legacy telemetry is not a driver rewards report</p>
+          <p className="mt-2">
+            Driver identifiers in this stream can be client-supplied. QR totals may include
+            test visits, duplicate views, and unverified sources. Do not use these
+            numbers to promise sales, rank drivers, or calculate payments.
+            Verified placement events require independent assignment checks.
+          </p>
+        </section>
         <section className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-          <MetricCard label="QR Scans" value={qrScans} />
+          <MetricCard label="Raw QR Events" value={qrScans} />
           <MetricCard label="Page Views" value={miamiPageViews} />
           <MetricCard label="Category Clicks" value={categoryClicks} />
           <MetricCard label="CTA Clicks" value={ctaClicks} />
@@ -158,11 +170,11 @@ export default async function PilotMetricsPage() {
           </p>
 
           <h2 className="mt-3 text-2xl font-black tracking-tight">
-            QR scan → guide view → click → action
+            Legacy activity (not a verified funnel)
           </h2>
 
           <div className="mt-6 grid gap-3 md:grid-cols-4">
-            <FunnelStep label="QR Scans" value={qrScans} />
+            <FunnelStep label="Raw QR Events" value={qrScans} />
             <FunnelStep label="Guide Views" value={miamiPageViews} />
             <FunnelStep label="Category Clicks" value={categoryClicks} />
             <FunnelStep label="Business Actions" value={ctaClicks} />
@@ -173,10 +185,9 @@ export default async function PilotMetricsPage() {
           </p>
         </section>
 
-        <section className="mt-6 grid gap-6 lg:grid-cols-3">
-          <RankingCard title="Top Drivers" items={topDrivers} />
-          <RankingCard title="Top Businesses" items={topBusinesses} format />
-          <RankingCard title="Top Categories" items={topCategories} />
+        <section className="mt-6 grid gap-6 lg:grid-cols-2">
+          <RankingCard title="Businesses (raw)" items={topBusinesses} format />
+          <RankingCard title="Categories (raw)" items={topCategories} />
         </section>
 
         <section className="mt-6 overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
@@ -186,7 +197,7 @@ export default async function PilotMetricsPage() {
             </p>
 
             <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-950">
-              Latest pilot activity
+              Latest unverified legacy activity
             </h2>
           </div>
 

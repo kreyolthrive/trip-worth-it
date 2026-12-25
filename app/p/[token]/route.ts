@@ -26,7 +26,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
       // A scan is not a verified purchase; navigation is still free.
       console.error("[rlg:placement] scan telemetry was not persisted");
     }
-    const destination = new URL("/miami", request.url);
+    // In the isolated passenger pilot, scanning starts with mood-led discovery.\n    // Do not expose driver identifiers or opaque tokens in the redirect URL.\n    const destination = new URL("/discover", request.url);
     const response = NextResponse.redirect(destination, 303);
     response.cookies.set(PLACEMENT_COOKIE, proof, {
       httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 900,

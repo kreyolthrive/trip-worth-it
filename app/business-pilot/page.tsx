@@ -13,18 +13,24 @@ export default function BusinessPilotPage() {
 
         <section className="mt-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
           <p className="text-xs font-black uppercase tracking-[0.2em] text-cyan-700">
-            Free Miami Pilot
+            Founding Business Partners · Miami-Dade & Broward
           </p>
 
           <h1 className="mt-4 text-4xl font-black tracking-tight text-slate-950">
-            Feature your business in front of local riders
+            Help passengers discover your local business
           </h1>
 
           <p className="mt-4 text-base leading-7 text-slate-600">
-            We are testing a rider-friendly local discovery guide in Miami.
-            Passengers scan a QR code inside participating vehicles and discover
-            nearby restaurants, services, events, care support, beauty, auto help,
-            and useful local businesses.
+            We are inviting independent businesses across Miami-Dade and
+            Broward County to express interest in a local-discovery pilot.
+            Passengers can explore approved listings through a simple QR guide,
+            without installing an app.
+          </p>
+          <p className="mt-4 text-sm leading-6 text-slate-600">
+            Submitting this form does not automatically publish your business.
+            Every listing requires independent review and approval. Pilot
+            participation does not guarantee leads, visits, or sales.
+            No paid placement or transaction commission is activated by applying.
           </p>
         </section>
 

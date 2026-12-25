@@ -11,7 +11,8 @@ test -f .next/BUILD_ID || { echo "[E2E] Run npm run build first" >&2; exit 2; }
 for file in tests/db/rlg-pr10-local-fixture.sql \
   supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql \
   supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql \
-  tests/http/rlg-local-postgrest-journey.mjs; do
+  tests/http/rlg-local-postgrest-journey.mjs \
+  docs/qa/rlg-publication-latest-review-local-patch.sql; do
  test -f "$file" || { echo "[E2E] Missing $file" >&2; exit 2; }
 done
 
@@ -22,6 +23,17 @@ fi
 ENDPOINT="$(docker context inspect --format '{{ .Endpoints.docker.Host }}' 2>/dev/null || true)"
 if [[ -n "$ENDPOINT" && "$ENDPOINT" != unix://* ]]; then
  echo "[E2E] Non-local Docker endpoint refused" >&2; exit 2
+fi
+# Prevent Next.js from auto-loading stored .env credentials into isolated QA.
+for dotenv in .env .env.local .env.production .env.production.local; do
+ if [[ -e "$dotenv" ]]; then
+  echo "[E2E] Refusing Next.js dotenv file $dotenv; use isolated checkout" >&2
+  exit 2
+ fi
+done
+if [[ -n "${SUPABASE_URL:-}" || -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
+ echo "[E2E] Refusing inherited Supabase connection credentials" >&2
+ exit 2
 fi
 # Defensive: refuse inherited production credentials or environments.
 if [[ -n "${VERCEL:-}" || "${VERCEL_ENV:-}" || -n "${RLG_PREVIEW_SUPABASE_REF:-}" || -n "${RLG_PRODUCTION_SUPABASE_REF:-}" ]]; then
@@ -76,14 +88,60 @@ apply() {
 apply tests/db/rlg-pr10-local-fixture.sql
 apply supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql
 apply supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql
+apply docs/qa/rlg-publication-latest-review-local-patch.sql
+
+# Real SQL grants/RLS probe, not a source-text assertion. This deliberate
+# non-login role may read queue metadata but cannot see owner contact data,
+# edit applications, or inspect the immutable reviewer audit table.
+AUDITOR_PROBE="$(docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc "
+set role rlg_qa_auditor;
+select
+ (select rolcanlogin = false and rolbypassrls = false from pg_roles where rolname = current_user)
+ and (select count(*) = 0 from public.business_intake_leads)
+ and has_column_privilege(current_user, 'public.business_intake_leads', 'business_name', 'SELECT')
+ and not has_column_privilege(current_user, 'public.business_intake_leads', 'owner_name', 'SELECT')
+ and not has_column_privilege(current_user, 'public.business_intake_leads', 'email', 'SELECT')
+ and not has_column_privilege(current_user, 'public.business_intake_leads', 'phone', 'SELECT')
+ and not has_table_privilege(current_user, 'public.business_intake_leads', 'INSERT')
+ and not has_table_privilege(current_user, 'public.business_intake_leads', 'UPDATE')
+ and not has_table_privilege(current_user, 'public.business_intake_leads', 'DELETE')
+ and not has_table_privilege(current_user, 'public.rlg_business_intake_review_audit', 'SELECT');
+")"
+if [[ "$AUDITOR_PROBE" != "t" ]]; then
+ echo "[E2E] FAIL isolated auditor role privilege or RLS proof" >&2
+ exit 1
+fi
+if docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc  "set role rlg_qa_auditor; select owner_name from public.business_intake_leads limit 1;"  > "$TMP/auditor-private-check.log" 2>&1; then
+ echo "[E2E] FAIL auditor was able to select applicant owner name" >&2
+ exit 1
+fi
+if docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc  "set role rlg_qa_auditor; update public.business_intake_leads set status='reviewed' where false;"  > "$TMP/auditor-write-check.log" 2>&1; then
+ echo "[E2E] FAIL auditor was able to issue application UPDATE" >&2
+ exit 1
+fi
+if docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc  "set role rlg_qa_auditor; select id from public.rlg_business_intake_review_audit limit 1;"  > "$TMP/auditor-audit-check.log" 2>&1; then
+ echo "[E2E] FAIL auditor was able to inspect reviewer audit" >&2
+ exit 1
+fi
+echo "[E2E] PASS local auditor role metadata access, private-field denial and no mutation grants"
+# The reviewer PATCH includes both the human-readable label and immutable
+# reviewer UUID. A column grant omission must fail before we start Next.js.
+REVIEW_GRANTS="$(docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc "
+select bool_and(has_column_privilege('service_role', 'public.business_intake_leads', col, 'UPDATE'))
+from (values ('status'),('reviewed_business_id'),('reviewed_by'),('reviewer_id'),('review_reason')) as c(col);
+")"
+if [[ "$REVIEW_GRANTS" != "t" ]]; then
+ echo "[E2E] FAIL reviewer identity update column grants" >&2
+ exit 1
+fi
+echo "[E2E] PASS scoped reviewer decision column grants"
+
 
 # Synthetic QA fixtures only. No real drivers, user accounts or merchants.
 docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa <<'SQL' > "$TMP/fixtures.log"
 insert into public.drivers(id,driver_slug,city,status)
 values ('11111111-1111-4111-8111-111111111111','local-qa-driver-a','Miami','active'),
 ('22222222-2222-4222-8222-222222222222','local-qa-driver-b','Fort Lauderdale','active');
-insert into public.rlg_businesses(id,slug,business_name,category,is_active)
-values ('44444444-4444-4444-8444-444444444444','the-compere-touch','QA synthetic listing','care',true);
 SQL
 
 # Docker exec must attach STDIN (-i) to apply the heredoc. Refuse a false
@@ -95,14 +153,16 @@ select
                '22222222-2222-4222-8222-222222222222')
     and status='active')::text || ':' ||
  (select count(*) from public.rlg_businesses
-  where slug='the-compere-touch' and is_active=true)::text
+  where slug='the-compere-touch' and is_active=true)::text || ':' ||
+ (select count(*) from public.rlg_public_verified_businesses
+  where slug='the-compere-touch')::text
 ")"
-if [[ "$FIXTURE_COUNT" != "2:1" ]]; then
- echo "[E2E] FAIL synthetic fixtures unavailable (expected 2 active drivers and 1 active listing; observed $FIXTURE_COUNT)" >&2
+if [[ "$FIXTURE_COUNT" != "2:0:0" ]]; then
+ echo "[E2E] FAIL synthetic fixtures unavailable (expected 2 active drivers and zero merchant records or publications; observed $FIXTURE_COUNT)" >&2
  cat "$TMP/fixtures.log" >&2
  exit 1
 fi
-echo "[E2E] PASS synthetic driver and listing fixture preflight"
+echo "[E2E] PASS empty merchant fixture and active driver preflight"
 # The event authority trigger uses SELECT ... FOR SHARE on drivers.
 # PostgreSQL requires both SELECT and UPDATE privileges for that row lock.
 # Assert only the disposable service_role has sufficient rights.
@@ -137,6 +197,10 @@ if [[ "$ready" != 1 ]]; then
  exit 1
 fi
 echo "[E2E] PostgREST responded on loopback"
+# Temporary in-memory credentials for local /internal HTTP access only.
+INTERNAL_USER="rlg-qa-operator"
+INTERNAL_PASS="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(24).toString("hex"))')"
+OPERATOR_ASSERTION_KEY="$(node -e 'process.stdout.write(require("node:crypto").randomBytes(48).toString("hex"))')"
 
 # Only the Next server receives the ephemeral QA JWT; no keys are committed or printed.
 env -u VERCEL -u VERCEL_ENV \
@@ -145,7 +209,8 @@ env -u VERCEL -u VERCEL_ENV \
  RLG_LOCAL_POSTGREST_KEY="$JWT" RLG_PLACEMENT_QA_RUN_ID="$QA_RUN_ID" \
  RLG_PLACEMENT_SIGNING_KEY="$JWT_SECRET" \
  RLG_PREVIEW_SUPABASE_REF= RLG_PRODUCTION_SUPABASE_REF= \
- RLG_INTERNAL_USERNAME= RLG_INTERNAL_PASSWORD= \
+ RLG_INTERNAL_USERNAME="$INTERNAL_USER" RLG_INTERNAL_PASSWORD="$INTERNAL_PASS" \
+ RLG_LOCAL_OPERATOR_ASSERTION_KEY="$OPERATOR_ASSERTION_KEY" \
  node_modules/.bin/next start -H 127.0.0.1 -p "$APP_PORT" > "$TMP/next.log" 2>&1 &
 APP_PID=$!
 ready=0
@@ -159,6 +224,8 @@ echo "[E2E] Next.js responded on loopback"
 RLG_LOCAL_APP_BASE="http://127.0.0.1:$APP_PORT" \
  RLG_LOCAL_API_BASE="http://127.0.0.1:$API_PORT" \
  RLG_LOCAL_JWT="$JWT" RLG_LOCAL_QA_RUN_ID="$QA_RUN_ID" \
+ RLG_LOCAL_INTERNAL_USER="$INTERNAL_USER" RLG_LOCAL_INTERNAL_PASS="$INTERNAL_PASS" \
+ RLG_LOCAL_OPERATOR_ASSERTION_KEY="$OPERATOR_ASSERTION_KEY" \
  node tests/http/rlg-local-postgrest-journey.mjs || { echo "[E2E] Next server last messages:" >&2; tail -n 25 "$TMP/next.log" >&2; exit 1; }
 echo "[E2E] PASS disposable local positive-path QR integration"
 echo "[E2E] NOT VERIFIED: complete historical Supabase migrations, hosted auth/RLS, SSO HTTPS, real passengers"

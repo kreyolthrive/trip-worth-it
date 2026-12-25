@@ -136,7 +136,7 @@ async function fetchBusiness(
   slug: string
 ) {
   const response = await fetch(
-    `${supabaseUrl}/rest/v1/rlg_businesses` +
+    `${supabaseUrl}/rest/v1/rlg_public_verified_businesses` +
       `?select=id,slug,business_name,category` +
       `&slug=eq.${encodeURIComponent(slug)}` +
       `&is_active=eq.true` +
@@ -295,6 +295,12 @@ export async function POST(request: Request) {
       ),
     ]);
 
+    // A submitted inquiry must resolve to a currently approved directory business.
+    // Fail closed rather than persisting a lead under a client-provided identity.
+    if (!business) {
+      return jsonError("This business is not currently an approved listing.", 404);
+    }
+
     /*
      * Never trust browser-supplied financial identity.
      *
@@ -311,19 +317,26 @@ export async function POST(request: Request) {
     const canonicalCategory =
       business?.category ?? category;
 
+    // Temporary pilot safety mode: no verified financial referral or driver
+    // attribution may be created from a public lead submission by default.
+    // The historical RPC only avoids creating a referral if business_id is
+    // NULL. Preserve the canonical business slug/name for customer follow-up.
+    const financialProcessingEnabled =
+      process.env.RLG_FINANCIAL_OPERATIONS_ENABLED === "true";
+
     const rpcPayload = {
       p_submission_token: submissionToken,
-      p_attribution_token: attributionToken,
+      p_attribution_token: financialProcessingEnabled ? attributionToken : null,
 
-      p_business_id: business?.id ?? null,
-      p_driver_id: driver?.id ?? null,
+      p_business_id: financialProcessingEnabled ? (business?.id ?? null) : null,
+      p_driver_id: financialProcessingEnabled ? (driver?.id ?? null) : null,
 
       p_business_slug: canonicalBusinessSlug,
       p_business_name: canonicalBusinessName,
       p_category: canonicalCategory,
 
       p_driver_slug:
-        driver?.driver_slug ?? null,
+        financialProcessingEnabled ? (driver?.driver_slug ?? null) : null,
 
       p_customer_name: customerName,
       p_customer_phone: customerPhone,
@@ -388,6 +401,21 @@ export async function POST(request: Request) {
         "Your request could not be confirmed.",
         500
       );
+    }
+
+    // Financial side effects are disabled by default during the pilot security gate.
+    // A successful inquiry must not silently become a commission, transaction,
+    // or driver-reward event before independent financial-release approval.
+    // Retain lead persistence as a separate, non-billable customer operation.
+    if (!financialProcessingEnabled) {
+      return Response.json({
+        ok: true,
+        mode: "supabase",
+        leadId: result.lead_id,
+        attributed: false,
+        replayed: result.replayed,
+        financialProcessing: "disabled",
+      });
     }
 
     /*

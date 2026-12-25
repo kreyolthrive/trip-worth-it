@@ -84,7 +84,7 @@ async function fetchBusinessBySlug(
   if (!businessSlug) return null;
 
   const response = await fetch(
-    `${supabaseUrl}/rest/v1/rlg_businesses` +
+    `${supabaseUrl}/rest/v1/rlg_public_verified_businesses` +
       `?select=id,slug,business_name,category` +
       `&slug=eq.${encodeURIComponent(businessSlug)}` +
       `&is_active=eq.true` +
@@ -161,6 +161,16 @@ export async function POST(request: Request) {
     );
     const metadata = cleanMetadata(body.metadata);
 
+    // Public clicks cannot establish financial authority. Keep legacy
+    // referral/monetization RPC disabled by default in EVERY environment.
+    // Production is not an implicit exception to the pilot financial gate.
+    if (process.env.RLG_FINANCIAL_OPERATIONS_ENABLED !== "true") {
+      return NextResponse.json({
+        ok: true, recorded: false, attributionToken: null,
+        reason: "financial_attribution_disabled",
+      }, { status: 202 });
+    }
+
     // The legacy RPC can create referrals and monetization events. Do not call it
     // in the free placement preview; a client click is not a paid conversion.
     if (process.env.RLG_ENVIRONMENT === "preview" && process.env.VERCEL_ENV !== "production") {
@@ -192,6 +202,11 @@ export async function POST(request: Request) {
      * Client slugs/names remain useful as analytics snapshots when an
      * entity is not found, but they never become trusted financial IDs.
      */
+    // Never turn an unresolved/unapproved listing into a financial referral.
+    if (businessSlug && !business) {
+      return NextResponse.json({ ok: false, error: "Business is not an approved listing" }, { status: 404 });
+    }
+
     const rpcPayload = {
       p_business_id: business?.id ?? null,
       p_driver_id: driver?.id ?? null,

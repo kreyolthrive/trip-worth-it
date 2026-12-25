@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import {
-  DISCOVERY_MOODS, discoverPlaces, surprisePlace,
+  DISCOVERY_MOODS, discoveryPool, surprisePlace,
   type DiscoveryCounty, type DiscoveryMood, type DiscoveryPlace,
 } from "@/lib/rlgRideDiscovery";
 
@@ -13,31 +13,47 @@ type Mood = DiscoveryMood | "all";
 const moodIcons: Record<DiscoveryMood,string> = {
   hungry: "🍽️", adventurous: "🎨", relaxing: "🌿",
   romantic: "💛", shopping: "🛍️", curious: "✨",
+  creative: "🎨", cultural: "🎵", beauty: "💆", nature: "🌿",
 };
 
 export default function RideDiscoveryExperience({ places }: { places: DiscoveryPlace[] }) {
+  const hasFounding = places.some((place) => place.foundingCollection && place.partnerApproved);
+  const [collection, setCollection] = useState<"all" | "founding">(hasFounding ? "founding" : "all");
+  const [page, setPage] = useState(0);
   const [county, setCounty] = useState<Area>("all");
   const [city, setCity] = useState("");
   const [mood, setMood] = useState<Mood>("all");
   const [surpriseIndex, setSurpriseIndex] = useState<number | null>(null);
   const availableCities = useMemo(() => [...new Set(places
-    .filter((place) => county === "all" || place.county === county)
-    .map((place) => place.city))].sort((a, b) => a.localeCompare(b)), [places, county]);
-  const matched = useMemo(() => discoverPlaces(places, { county, city, mood }), [places, county, city, mood]);
-  const surprise = surpriseIndex === null ? null : surprisePlace(matched, surpriseIndex);
+    .filter((place) => (county === "all" || place.county === county) &&
+      (collection === "all" || (place.foundingCollection && place.partnerApproved)))
+    .map((place) => place.city))].sort((a, b) => a.localeCompare(b)), [places, county, collection]);
+  const eligible = useMemo(() => discoveryPool(places, { county, city, mood, collection }), [places, county, city, mood, collection]);
+  const matched = eligible.slice(page * 5, page * 5 + 5);
+  const surprise = surpriseIndex === null ? null : surprisePlace(eligible, surpriseIndex);
+
+  function resetResults() {
+    setPage(0);
+    setSurpriseIndex(null);
+  }
+  function chooseCollection(next: "all" | "founding") {
+    setCollection(next);
+    setCity("");
+    resetResults();
+  }
 
   function chooseCounty(next: Area) {
     setCounty(next);
     setCity("");
-    setSurpriseIndex(null);
+    resetResults();
   }
   function chooseCity(next: string) {
     setCity(next);
-    setSurpriseIndex(null);
+    resetResults();
   }
   function chooseMood(next: Mood) {
     setMood(next);
-    setSurpriseIndex(null);
+    resetResults();
   }
   function surpriseMe() {
     setSurpriseIndex((index) => index === null ? 0 : index + 1);
@@ -55,6 +71,15 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
           <h1 className="mt-4 max-w-xl text-4xl font-black leading-tight tracking-tight sm:text-5xl">Your ride.<br/>Your next discovery.</h1>
           <p className="mt-4 max-w-lg text-base leading-7 text-emerald-50">Discover extraordinary local businesses you might otherwise never find. No download, account, or trip tracking needed.</p>
           <p className="mt-5 text-xs font-medium text-emerald-100">Free to browse · Independent discovery · Early South Florida pilot</p>
+        </section>
+
+        <section aria-labelledby="collection-heading" className="mt-9">
+          <h2 id="collection-heading" className="text-xl font-black">Choose your discovery</h2>
+          <div role="group" aria-label="Choose collection" className="mt-3 flex flex-wrap gap-2">
+            <button type="button" aria-pressed={collection === "founding"} onClick={() => chooseCollection("founding")} className={`min-h-11 rounded-full border px-4 py-2 text-sm font-bold ${collection === "founding" ? "bg-emerald-900 text-white border-emerald-900" : "bg-white border-slate-200"}`}>Founding businesses</button>
+            <button type="button" aria-pressed={collection === "all"} onClick={() => chooseCollection("all")} className={`min-h-11 rounded-full border px-4 py-2 text-sm font-bold ${collection === "all" ? "bg-emerald-900 text-white border-emerald-900" : "bg-white border-slate-200"}`}>All curated places</button>
+          </div>
+          {collection === "founding" && <p className="mt-2 text-sm text-slate-600">{hasFounding ? "A collection of currently approved founding businesses." : "The founding collection is awaiting independent review and approval. Browse all curated places in the meantime."}</p>}
         </section>
 
         <section aria-labelledby="area-heading" className="mt-9">
@@ -97,7 +122,7 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
               <p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-800">Local discovery preview</p>
               <h2 id="discoveries-heading" className="mt-1 text-2xl font-black">A few places to explore</h2>
             </div>
-            <button type="button" disabled={matched.length===0} onClick={surpriseMe}
+            <button type="button" disabled={eligible.length===0} onClick={surpriseMe}
               className="min-h-11 rounded-full bg-amber-300 px-5 py-2 font-black text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-50">
               ✨ Surprise me
             </button>
@@ -106,6 +131,8 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
             <p className="text-xs font-black uppercase tracking-wide text-amber-900">Your surprise pick</p>
             <h3 className="mt-1 text-xl font-black">{surprise.name}</h3>
             <p className="mt-1 text-sm text-slate-700">{surprise.city} · {surprise.category}</p>
+            {surprise.whyDiscover && <p className="mt-2 text-sm text-slate-700">{surprise.whyDiscover}</p>}
+            <p className="mt-2 text-xs text-slate-600">{surprise.partnerApproved ? "Approved pilot participant" : "Independent public listing · Not a pilot partner"}</p>
             <a className="mt-3 inline-flex min-h-10 items-center font-bold text-emerald-900 underline underline-offset-4" href={`/go/${encodeURIComponent(surprise.slug)}`} target="_blank" rel="noopener noreferrer">Explore this place</a>
           </div> : null}
           {matched.length===0 ?
@@ -122,7 +149,9 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
                   <div className="p-5">
                     <p className="text-xs font-bold text-emerald-800">{place.city} · {place.county}</p>
                     <h3 className="mt-2 text-xl font-black">{place.name}</h3>
-                    <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-700">{place.description}</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">{place.description}</p>
+                    {place.whyDiscover && <p className="mt-2 text-sm leading-6 text-slate-700"><span className="font-bold">Why discover it: </span>{place.whyDiscover}</p>}
+                    {place.businessStory && <p className="mt-2 text-sm leading-6 text-slate-700"><span className="font-bold">Business story: </span>{place.businessStory}</p>}
                     <p className="mt-2 text-xs text-slate-500">{place.partnerApproved ? "Approved pilot participant" : "Independent public listing · Not a pilot partner"}</p>
                     <a href={`/go/${encodeURIComponent(place.slug)}`} target="_blank" rel="noopener noreferrer"
                        className="mt-4 inline-flex min-h-11 items-center rounded-full bg-emerald-950 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-900">
@@ -131,6 +160,13 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
                   </div>
                 </article>)}
             </div>}
+          {eligible.length > 5 && <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-600" aria-live="polite">Showing {page * 5 + 1}–{Math.min(page * 5 + 5, eligible.length)} of {eligible.length} places</p>
+            <div className="flex gap-2">
+              <button type="button" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))} className="min-h-11 rounded-full border border-slate-300 bg-white px-4 text-sm font-bold disabled:opacity-50">Previous</button>
+              <button type="button" disabled={(page + 1) * 5 >= eligible.length} onClick={() => setPage((value) => value + 1)} className="min-h-11 rounded-full border border-slate-300 bg-white px-4 text-sm font-bold disabled:opacity-50">More places</button>
+            </div>
+          </div>}
         </section>
         <footer className="mt-9 rounded-2xl bg-white p-5 text-sm leading-6 text-slate-600">
           <p className="font-bold text-slate-900">Our mission</p>

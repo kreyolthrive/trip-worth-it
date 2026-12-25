@@ -74,11 +74,12 @@ export default function RideDiscoveryExperience({ places, feedbackEnabled = fals
         </header>
         <section className="rounded-[2rem] bg-emerald-950 px-6 py-9 text-white sm:px-9 sm:py-11">
           <p className="text-xs font-bold uppercase tracking-[0.24em] text-lime-200">Your ride-connected discovery companion</p>
-          <h1 className="mt-4 max-w-xl text-4xl font-black leading-tight tracking-tight sm:text-5xl">Your ride.<br/>Your next discovery.</h1>
-          <p className="mt-4 max-w-lg text-base leading-7 text-emerald-50">Discover extraordinary local businesses you might otherwise never find. No download, account, or trip tracking needed.</p>
-          <p className="mt-5 text-xs font-medium text-emerald-100">Free to browse · Independent discovery · Early South Florida pilot</p>
+          <h1 className="mt-4 max-w-xl text-4xl font-black leading-tight tracking-tight sm:text-5xl">Great businesses deserve to be discovered.</h1>
+          <p className="mt-4 max-w-lg text-base leading-7 text-emerald-50">Behind remarkable local businesses are entrepreneurs who put their hearts into what they do. We champion their work, regardless of their marketing budget. Discover extraordinary places you might otherwise never find.</p>
+          <p className="mt-5 text-xs font-medium text-emerald-100">Free to browse · No app or account needed · South Florida pilot</p>
           <div className="mt-4 flex flex-wrap gap-x-5">
-            <a href="/miami?view=all" className="inline-flex min-h-11 items-center text-sm font-bold text-emerald-100 underline underline-offset-4">Browse the full directory</a>
+            <a href="#collection-heading" className="inline-flex min-h-11 items-center rounded-full bg-white px-5 text-sm font-black text-emerald-950">Explore local businesses</a>
+            <a href="#our-story" className="inline-flex min-h-11 items-center text-sm font-bold text-emerald-100 underline underline-offset-4">Why we built this</a>
             {surveyVisible && <a href="#passenger-feedback" className="inline-flex min-h-11 items-center text-sm font-bold text-emerald-100 underline underline-offset-4">Passenger survey</a>}
           </div>
         </section>
@@ -204,10 +205,12 @@ export default function RideDiscoveryExperience({ places, feedbackEnabled = fals
           <p className="mt-2">Connect curious riders with remarkable independent businesses and help local entrepreneurs thrive through meaningful discovery.</p>
           <p className="mt-4 font-bold text-slate-900">About this early pilot</p>
           <p className="mt-2">Listings are curated from publicly available sources, not necessarily paid partnerships or endorsements. Check a business&apos;s current details before visiting. An outbound click does not prove a purchase, and scanning a QR code does not earn a driver a reward.</p>
-          <section className="mt-5 rounded-2xl border border-emerald-900/10 bg-white p-5">
-            <h2 className="text-xl font-black text-emerald-950">Great businesses deserve to be discovered.</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-700">Behind remarkable local businesses are founders who put their hearts into what they do. Many cannot afford thousands of dollars in advertising. We champion their work by helping curious riders discover their services.</p>
-            <p className="mt-2 text-sm leading-6 text-slate-700">While you are in town, visit a local business. If you discovered it here, let them know Rider Local Guide brought you there.</p>
+          <section id="our-story" className="mt-5 scroll-mt-6 rounded-2xl border border-emerald-900/10 bg-white p-5">
+            <h2 className="text-xl font-black text-emerald-950">Excellence deserves visibility.</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-700">Behind remarkable independent businesses are people with extraordinary stories. They see more than money: they see a purpose, a craft and an opportunity to serve. Many devote their time and resources to exceptional experiences but cannot afford thousands of dollars in advertising. Their lack of visibility is not a reflection of their talent.</p>
+            <p className="mt-2 text-sm leading-6 text-slate-700">We created Rider Local Guide to champion those businesses. The quality of their work should matter more than the size of their advertising budget. We defend excellence, authenticity, fair opportunity and transparent discovery.</p>
+            <p className="mt-2 text-sm leading-6 font-bold text-emerald-950">Discover local. Support independent.</p>
+            <p className="mt-2 text-sm leading-6 text-slate-700">Explore their stories. Experience their services. Support their dreams. If you visit a business you discovered here, let them know Rider Local Guide brought you there.</p>
             <a href="/nominate" className="mt-3 inline-flex min-h-11 items-center font-bold text-emerald-900 underline">Nominate a remarkable business</a>
           </section>
           <nav aria-label="More about Rider Local Guide" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
@@ -220,4 +223,5 @@ export default function RideDiscoveryExperience({ places, feedbackEnabled = fals
     </main>
   );
 }
+
 

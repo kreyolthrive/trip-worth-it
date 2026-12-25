@@ -1,5 +1,7 @@
 "use client";
 
+import MissionSeatbackPrint from "@/components/MissionSeatbackPrint";
+import {seatbackQr,type SeatbackQr} from "@/lib/rlgMissionCard";
 import { useEffect, useState, type FormEvent } from "react";
 
 type Placement = {id:string;placement_code:string;campaign_code:string;status:string;created_at:string};
@@ -19,6 +21,7 @@ export default function PlacementAdminPage() {
  const [vehicleReference,setVehicleReference] = useState("");
  const [approvalReference,setApprovalReference] = useState("");
  const [issuedUrl,setIssuedUrl] = useState<string|null>(null);
+ const [issuedQr,setIssuedQr] = useState<SeatbackQr|null>(null);
  async function load() {
   try {
    const res=await fetch("/internal/api/placements",{cache:"no-store"});
@@ -39,7 +42,7 @@ export default function PlacementAdminPage() {
  },[]);
  async function submit(event:FormEvent) {
   event.preventDefault();
-  setError(""); setBusy(true); setIssuedUrl(null);
+  setError(""); setBusy(true); setIssuedUrl(null); setIssuedQr(null);
   try{
    const requestKey=crypto.randomUUID();
    const res=await fetch("/internal/api/placements",{
@@ -50,7 +53,12 @@ export default function PlacementAdminPage() {
    });
    const data=await res.json() as {error?:string;qaUrl?:string};
    if(!res.ok)throw Error(data.error||"Operator action rejected");
-   if(data.qaUrl)setIssuedUrl(data.qaUrl);
+   if(action==="issue" && data.qaUrl){
+    setIssuedUrl(data.qaUrl);
+    const qr=seatbackQr(data.qaUrl,window.location.origin);
+    if(qr)setIssuedQr(qr);
+    else setError("Card generation requires a valid same-origin HTTPS QA placement URL. Do not print this link.");
+   }
    await load();
   }catch(e){setError(e instanceof Error?e.message:"Operation failed");}
   finally{setBusy(false);}
@@ -61,6 +69,7 @@ export default function PlacementAdminPage() {
   <p className="text-xs font-bold uppercase tracking-wider text-cyan-800">Internal · Isolated QA preview only</p>
   <h1 className="mt-2 text-3xl font-black">Vehicle QR placements</h1>
   <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600">Issue, revoke or reassign test QR placements. No real-world distribution, financial rewards, commissions, or production access. An issued QR URL is only shown once and must be stored securely.</p>
+  <a href="/qr-card-preview" className="mt-4 inline-block text-sm font-semibold text-emerald-900 underline">Review the mission-driven card design</a>
   {error&&<p role="alert" className="mt-5 rounded-xl border border-red-300 bg-red-50 p-3 text-red-800">{error}</p>}
   <section className="mt-7 rounded-3xl border bg-white p-6">
    <h2 className="text-xl font-bold">Operator action</h2>
@@ -104,6 +113,7 @@ export default function PlacementAdminPage() {
     <button className="mt-3 rounded-lg border bg-white px-3 py-2 text-sm" onClick={()=>void navigator.clipboard.writeText(issuedUrl)}>Copy once</button>
     <p className="mt-2 text-xs">Never place this test token in production displays.</p>
    </div>}
+   {issuedQr&&<MissionSeatbackPrint qr={issuedQr}/>}
   </section>
   <section className="mt-7 rounded-3xl border bg-white p-6">
    <h2 className="text-xl font-bold">Current QA inventory</h2>
@@ -119,3 +129,4 @@ export default function PlacementAdminPage() {
   </section>
  </div></main>;
 }
+

@@ -1,4 +1,4 @@
-import { readMerchantImpact } from "@/lib/rlgMerchantImpactServer";
+import { logMerchantImpactFailure, readMerchantImpact } from "@/lib/rlgMerchantImpactServer";
 import { merchantImpactCsv, merchantSlugPattern } from "@/lib/rlgMerchantImpact";
 
 export const runtime = "nodejs";
@@ -15,5 +15,5 @@ export async function GET(request: Request) {
     return new Response(merchantImpactCsv(evidence.report), {headers:{...headers,
       "Content-Type":"text/csv; charset=utf-8",
       "Content-Disposition":'attachment; filename="rlg-qa-impact-'+slugs[0]+'.csv"'}});
-  } catch { return new Response("Complete QA report unavailable", {status:503,headers}); }
+  } catch (error) { logMerchantImpactFailure("merchant-export",error); return new Response("Complete QA report unavailable", {status:503,headers}); }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { completeCount, merchantImpactCsv, rolling30Days, summarizeMerchantImpact } from "./rlgMerchantImpact";
+import { completeCount, merchantImpactCsv, rolling30Days, selectMerchantWindowRows, summarizeMerchantImpact } from "./rlgMerchantImpact";
 const window = rolling30Days(new Date("2026-12-25T12:00:00Z"));
 const row = {business_slug:"the-compere-touch",created_at:"2026-12-24T12:00:00Z",novelty:"new",intent:null};
 describe("merchant impact reporting",()=>{
@@ -10,6 +10,16 @@ describe("merchant impact reporting",()=>{
   });
   it("keeps empty responses distinct",()=>expect(summarizeMerchantImpact("the-compere-touch",window,[])).toMatchObject({responses:0,noveltyAnswered:0,intentAnswered:0}));
   it.each([{...row,business_slug:"other"}, {...row,created_at:window.end}, {...row,created_at:"invalid"}, {...row,created_at:"2026-11-24T12:00:00Z"}, {...row,novelty:"invalid"}, {...row,novelty:null}, {...row,receipt:"private"}])("rejects invalid or cross-business evidence %#",bad=>expect(()=>summarizeMerchantImpact("the-compere-touch",window,[bad])).toThrow());
+  it("selects the exact half-open 30-day range from the complete run",()=>{
+    const start={...row,created_at:window.start};
+    const end={...row,created_at:window.end};
+    const older={...row,created_at:"2026-11-24T12:00:00Z"};
+    expect(selectMerchantWindowRows("the-compere-touch",window,[older,start,row,end])).toEqual([start,row]);
+  });
+  it("rejects invalid or cross-business rows even outside the reporting window",()=>{
+    expect(()=>selectMerchantWindowRows("the-compere-touch",window,[{...row,business_slug:"other",created_at:"2026-11-24T12:00:00Z"}])).toThrow();
+    expect(()=>selectMerchantWindowRows("the-compere-touch",window,[{...row,novelty:"invalid",created_at:"2026-11-24T12:00:00Z"}])).toThrow();
+  });
   it("rejects incomplete result sets",()=>{
     expect(completeCount("*/0",0)).toBe(true);
     expect(completeCount("0-2/3",3)).toBe(true);

@@ -20,19 +20,38 @@ export function completeCount(contentRange: string | null, length: number): bool
   return length === 0 ? contentRange === "*/0" : contentRange === `0-${length - 1}/${length}`;
 }
 
+type ImpactRow = {business_slug: string; created_at: string; novelty: typeof noveltyAnswers[number] | null; intent: typeof intentAnswers[number] | null};
+function validateImpactRow(row: unknown, businessSlug: string): ImpactRow {
+  if (!row || typeof row !== "object" || Array.isArray(row)) throw Error("Invalid impact evidence");
+  const value = row as Record<string, unknown>;
+  if (Object.keys(value).some(key => !["business_slug","novelty","intent","created_at"].includes(key)) ||
+      value.business_slug !== businessSlug || typeof value.created_at !== "string" ||
+      !Number.isFinite(Date.parse(value.created_at)) ||
+      (value.novelty !== null && !noveltyAnswers.includes(value.novelty as typeof noveltyAnswers[number])) ||
+      (value.intent !== null && !intentAnswers.includes(value.intent as typeof intentAnswers[number])) ||
+      (value.novelty === null && value.intent === null)) throw Error("Invalid impact evidence");
+  return value as ImpactRow;
+}
+
+// The caller must first establish the exact count for the complete, run-scoped business set.
+// Validate every row before filtering; a malformed or cross-business row is never silently dropped.
+export function selectMerchantWindowRows(businessSlug: string, window: ReportWindow, rows: unknown): ImpactRow[] {
+  if (!merchantSlugPattern.test(businessSlug) || !Array.isArray(rows) || rows.length > merchantImpactLimit ||
+      Date.parse(window.end) - Date.parse(window.start) !== 30 * 86400000) throw Error("Invalid impact evidence");
+  return rows.map(row=>validateImpactRow(row,businessSlug)).filter(row=>{
+    const time = Date.parse(row.created_at);
+    return time >= Date.parse(window.start) && time < Date.parse(window.end);
+  });
+}
+
 export function summarizeMerchantImpact(businessSlug: string, window: ReportWindow, rows: unknown): MerchantImpact {
   if (!merchantSlugPattern.test(businessSlug) || !Array.isArray(rows) || rows.length > merchantImpactLimit ||
       new Date(window.end).getTime() - new Date(window.start).getTime() !== 30 * 86400000) throw Error("Invalid impact evidence");
   const result: MerchantImpact = {businessSlug, window, responses:rows.length, noveltyAnswered:0, newDiscoveries:0,
     knownLearned:0, notThisTime:0, intentAnswered:0, intentYes:0, intentMaybe:0, intentNo:0};
-  for (const row of rows) {
-    if (!row || typeof row !== "object" || Object.keys(row).some(key => !["business_slug","novelty","intent","created_at"].includes(key)) ||
-        row.business_slug !== businessSlug || typeof row.created_at !== "string" ||
-        !Number.isFinite(Date.parse(row.created_at)) || Date.parse(row.created_at) < Date.parse(window.start) ||
-        Date.parse(row.created_at) >= Date.parse(window.end) ||
-        (row.novelty !== null && !noveltyAnswers.includes(row.novelty)) ||
-        (row.intent !== null && !intentAnswers.includes(row.intent)) ||
-        (row.novelty === null && row.intent === null)) throw Error("Invalid impact evidence");
+  for (const raw of rows) {
+    const row = validateImpactRow(raw,businessSlug);
+    if (Date.parse(row.created_at) < Date.parse(window.start) || Date.parse(row.created_at) >= Date.parse(window.end)) throw Error("Invalid impact evidence");
     if (row.novelty !== null) result.noveltyAnswered++;
     if (row.novelty === "new") result.newDiscoveries++;
     if (row.novelty === "known_learned") result.knownLearned++;

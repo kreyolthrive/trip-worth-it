@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { approvedImpactMerchants, readMerchantImpact } from "@/lib/rlgMerchantImpactServer";
+import { approvedImpactMerchants, logMerchantImpactFailure, readMerchantImpact } from "@/lib/rlgMerchantImpactServer";
 import { merchantImpactDisclosure, pendingImpactMetrics } from "@/lib/rlgMerchantImpact";
 import { responseRate } from "@/lib/rlgDiscoveryFeedback";
 
@@ -7,9 +7,9 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {title:"Merchant impact QA | Rider Local Guide",robots:{index:false,follow:false}};
 export default async function MerchantImpactPage({searchParams}:{searchParams:Promise<{business?:string | string[]}>}) {
   const selected = (await searchParams).business;
-  const merchants = await approvedImpactMerchants().catch(()=>null);
+  const merchants = await approvedImpactMerchants().catch(error=>{logMerchantImpactFailure("merchant-list",error);return null;});
   const evidence = typeof selected === "string" && merchants?.some(merchant=>merchant.slug===selected)
-    ? await readMerchantImpact(selected).catch(()=>null) : null;
+    ? await readMerchantImpact(selected).catch(error=>{logMerchantImpactFailure("merchant-report",error);return null;}) : null;
   return <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-950">
     <div className="mx-auto max-w-5xl space-y-6">
       <header className="rounded-[2rem] bg-slate-950 p-6 text-white">
@@ -29,8 +29,8 @@ export default async function MerchantImpactPage({searchParams}:{searchParams:Pr
         <p className="text-sm text-slate-600">Rolling 30 days (UTC): {evidence.report.window.start} to {evidence.report.window.end} (exclusive). Current disposable run only.</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-xl bg-slate-50 p-4"><p className="text-sm">Survey submissions</p><p className="mt-2 text-3xl font-black">{evidence.report.responses}</p></div>
-          <div className="rounded-xl bg-slate-50 p-4"><p className="text-sm">New discoveries</p><p className="mt-2 text-2xl font-black">{responseRate(evidence.report.newDiscoveries,evidence.report.noveltyAnswered)}</p><p className="text-sm">{evidence.report.newDiscoveries} of {evidence.report.noveltyAnswered} answered</p></div>
-          <div className="rounded-xl bg-slate-50 p-4"><p className="text-sm">Would visit or contact</p><p className="mt-2 text-2xl font-black">{responseRate(evidence.report.intentYes,evidence.report.intentAnswered)}</p><p className="text-sm">{evidence.report.intentYes} of {evidence.report.intentAnswered} answered · {evidence.report.intentMaybe} maybe</p></div>
+          <div className="rounded-xl bg-slate-50 p-4"><p className="text-sm">New discoveries</p><p className="mt-2 text-2xl font-black">{responseRate(evidence.report.newDiscoveries,evidence.report.noveltyAnswered)}</p><p className="text-sm">{`${evidence.report.newDiscoveries} of ${evidence.report.noveltyAnswered} answered`}</p></div>
+          <div className="rounded-xl bg-slate-50 p-4"><p className="text-sm">Would visit or contact</p><p className="mt-2 text-2xl font-black">{responseRate(evidence.report.intentYes,evidence.report.intentAnswered)}</p><p className="text-sm">{`${evidence.report.intentYes} of ${evidence.report.intentAnswered} answered · ${evidence.report.intentMaybe} maybe`}</p></div>
         </div>
         <a className="inline-block rounded-xl bg-cyan-700 px-5 py-3 font-bold text-white" href={"/internal/api/merchant-impact?business="+encodeURIComponent(evidence.merchant.slug)}>Download current 30-day QA report (CSV)</a>
         <p className="text-xs text-slate-600">The download refreshes the reporting window at export time.</p>

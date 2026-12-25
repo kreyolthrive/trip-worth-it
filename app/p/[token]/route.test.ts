@@ -41,6 +41,6 @@ describe("opaque QR passenger entry",()=>{
  it("allows free browsing when QA scan persistence fails",async()=>{
   vi.mocked(recordPlacementEvent).mockRejectedValue(new Error("database unavailable"));
   const r=await get();expect(r.status).toBe(303);
-  expect(r.headers.get("location")).toBe("https://preview.example/miami");
+  expect(r.headers.get("location")).toBe("https://preview.example/discover");
  });
 });

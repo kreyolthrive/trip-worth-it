@@ -37,6 +37,12 @@ async function rpc(action, placementId, driverId, tokenHash=null) {
 async function browser(path, cookie=""){
  return fetch(app+path,{redirect:"manual",headers:cookie?{Cookie:cookie}:{},cache:"no-store"});
 }
+async function feedback(cookie, answers={businessSlug:business,novelty:"new",intent:"yes"}) {
+ return fetch(app+"/api/discovery/feedback",{method:"POST",headers:{"Content-Type":"application/json",Origin:app,...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(answers)});
+}
+async function feedbackRows(){
+ return rest("/rlg_discovery_feedback_qa?select=business_slug,novelty,intent&test_run_id=eq."+encodeURIComponent(runId));
+}
 async function events(){
  return rest("/rlg_placement_events?select=placement_id,assignment_id,driver_id,event_type,business_slug,is_qa,test_run_id&test_run_id=eq."+encodeURIComponent(runId));
 }
@@ -67,6 +73,8 @@ try{
  console.log("[QA HTTP] PASS anonymous placement reads denied");
  // Operations page is protected by the same real /internal HTTP boundary.
  const opsUrl=app+"/internal/pilot-operations";
+ const feedbackReportUrl=app+"/internal/discovery-feedback";
+ status(await fetch(feedbackReportUrl,{redirect:"manual"}),401,"anonymous feedback report denied");
  const forbidden=await fetch(opsUrl,{redirect:"manual"});
  status(forbidden,401,"anonymous pilot operations denied");
  const wrong=await fetch(opsUrl,{redirect:"manual",headers:{
@@ -84,6 +92,17 @@ try{
  assert(!emptyOpsHtml.includes("Local QA Reviewer"),"owner contact must not render");
  console.log("[QA HTTP] PASS initial restricted operations workspace");
 
+ const passengerEntry=await browser("/miami");
+ status(passengerEntry,307,"plain Miami route redirects to discovery");
+ redirectTo(passengerEntry,"/discover");
+ const legacyEntry=await browser("/d/legacy-driver?driver=forged");
+ status(legacyEntry,303,"legacy preview QR navigates to discovery without attribution");
+ redirectTo(legacyEntry,"/discover");
+ assert.equal(legacyEntry.headers.get("set-cookie"),null);
+ assert.equal(await events().then(rows=>rows.length),0,"navigation alone does not generate verified placement events");
+ const explicitDirectory=await browser("/miami?view=all");
+ status(explicitDirectory,200,"explicit full directory remains available");
+ assert((await explicitDirectory.text()).includes("Browse by Category"));
  const missing=await browser("/p/invalid-qr-token");
  status(missing,404,"invalid QR rejected");
  const unknown=await browser("/go/__not-a-real-listing__");
@@ -355,9 +374,21 @@ try{
  
  const scan=await browser("/p/"+token);
  status(scan,303,"active QR scan");
- redirectTo(scan,"/miami");
+ redirectTo(scan,"/discover");
  const cookie=signedCookie(scan);
  console.log("[QA HTTP] PASS 15-minute secure HttpOnly signed cookie created");
+ // Follow the actual passenger landing, not merely the redirect header.
+ const discovery=await browser("/discover",cookie);
+ status(discovery,200,"QR passenger discovery landing");
+ const discoveryHtml=await discovery.text();
+ assert(discoveryHtml.includes("Discover extraordinary local businesses you might otherwise never find."),"passenger promise on QR landing");
+ assert(discoveryHtml.includes("/go/"+business),"approved QA listing has an outbound link in general discovery");
+ assert(discoveryHtml.includes("/miami?view=all"),"discovery links directly to full directory without redirect loop");
+ assert(discoveryHtml.includes("Approved pilot participant"),"current approval status visible in discovery");
+ assert(!discoveryHtml.includes("Foxy Studio"),"unapproved founding candidate must not reach passenger HTML");
+ const unapprovedFoundingAction=await browser("/go/foxy-studio",cookie);
+ status(unapprovedFoundingAction,404,"unapproved founding candidate outbound denied");
+ console.log("[QA HTTP] PASS actual discovery landing and fail-closed founding collection");
  const scanAgain=await browser("/p/"+token);
  status(scanAgain,303,"repeat scan");
  let rows=await events();
@@ -377,6 +408,19 @@ try{
  }
  rows=await events();validateEventSet(rows,placementId,assignmentA,1,1);
  console.log("[QA HTTP] PASS verified outbound click persisted and deduplicated");
+ status(await feedback(""),403,"feedback without QR proof rejected");
+ status(await feedback(cookie,{businessSlug:"foxy-studio",novelty:"new",intent:null}),404,"unapproved founding feedback denied");
+ const simultaneousFeedback=await Promise.all([feedback(cookie),feedback(cookie)]);
+ assert.deepEqual(simultaneousFeedback.map(res=>res.status).sort(),[200,201],"concurrent identical feedback submits exactly once");
+ const concurrentResults=await Promise.all(simultaneousFeedback.map(res=>res.json()));
+ assert.deepEqual(concurrentResults.map(result=>result.result).sort(),["already_recorded","recorded"]);
+ console.log("[QA HTTP] PASS concurrent feedback stored exactly once");
+ const duplicateFeedback=await feedback(cookie,{businessSlug:business,novelty:"not_this_time",intent:"no"});
+ status(duplicateFeedback,200,"feedback retry idempotent");
+ assert.equal((await duplicateFeedback.json()).result,"already_recorded");
+ assert.deepEqual(await feedbackRows(),[{business_slug:business,novelty:"new",intent:"yes"}]);
+ validateEventSet(await events(),placementId,assignmentA,1,1);
+ console.log("[QA HTTP] PASS feedback readback and no attribution events");
  // Revoke merchant approval while the driver placement and cookie remain valid.
  // A subsequent passenger redirect may remain navigable in this draft,
  // but no new QR-attributed business event may be stored.
@@ -431,6 +475,7 @@ try{
  status(oldCookieClick,307,"outbound continues after reassignment");
  rows=await events();validateEventSet(rows,placementId,assignmentA,1,1);
  console.log("[QA HTTP] PASS stale driver proof created no post-reassignment event");
+ status(await feedback(cookie),403,"stale QR feedback rejected");
 
  // Wait only for the database-issued replacement start instant to become
  // effective on the Next.js clock. Never relax production time-window checks.
@@ -443,6 +488,7 @@ try{
  if(timeUntilEffective>0) await new Promise(resolve=>setTimeout(resolve,timeUntilEffective+25));
  const nextScan=await browser("/p/"+token);
  status(nextScan,303,"QR resolves to current assignment");
+ redirectTo(nextScan,"/discover");
  const cookieB=signedCookie(nextScan);
  const nextClick=await browser("/go/"+business,cookieB);
  status(nextClick,307,"new driver outbound");
@@ -450,6 +496,18 @@ try{
  validateEventSet(rows,placementId,assignmentA,1,1);
  validateEventSet(rows,placementId,assignmentB,1,1);
  console.log("[QA HTTP] PASS reassigned driver generates separately attributed QA evidence");
+ status(await feedback(cookieB,{businessSlug:business,novelty:null,intent:"maybe"}),201,"optional question feedback persisted");
+ const summary=await rest("/rlg_discovery_feedback_summary_qa?test_run_id=eq."+encodeURIComponent(runId));
+ assert.equal(summary.length,1);assert.equal(summary[0].responses,2);assert.equal(summary[0].novelty_answered,1);assert.equal(summary[0].new_business,1);assert.equal(summary[0].intent_answered,2);assert.equal(summary[0].intent_yes,1);assert.equal(summary[0].intent_maybe,1);
+ console.log("[QA HTTP] PASS independent feedback denominators and aggregate database readback");
+ const feedbackReport=await fetch(feedbackReportUrl,{redirect:"manual",headers:{Authorization:reviewCredentials},cache:"no-store"});
+ status(feedbackReport,200,"authorized feedback report");
+ const reportHtml=(await feedbackReport.text()).replace(/<!--[^]*?-->/g,"");
+ assert(reportHtml.includes("Recorded feedback submissions: 2"),"report displays persisted response count");
+ assert(reportHtml.includes("1 new / 1 answered"),"report uses novelty answered denominator");
+ assert(reportHtml.includes("1 yes / 2 answered"),"report uses intent answered denominator");
+ assert(!reportHtml.includes(token)&&!reportHtml.includes(jwt),"report contains no opaque token or JWT");
+ console.log("[QA HTTP] PASS operator report displays independent persisted counts");
 
  await rpc("revoke",placementId,null);
  const stopped=await browser("/p/"+token);
@@ -460,6 +518,8 @@ try{
  validateEventSet(rows,placementId,assignmentA,1,1);
  validateEventSet(rows,placementId,assignmentB,1,1);
  assert.equal(rows.length,4,"No extra events on revoked proof");
+ status(await feedback(cookieB),403,"revoked QR feedback rejected");
+ assert.equal((await feedbackRows()).length,2,"revocation creates no additional feedback");
  console.log("[QA HTTP] PASS revocation blocks new attribution; prior events preserved");
  console.log("[QA HTTP] PASS real local Next.js + PostgREST + PostgreSQL integration, QA ONLY");
 }catch(e){

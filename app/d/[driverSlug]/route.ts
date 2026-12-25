@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { passengerDiscoveryPreview } from "@/lib/rlgPassengerEntry";
 
 type RouteContext = {
   params: Promise<{
@@ -37,8 +38,8 @@ export async function GET(
 
   // During the verified-placement pilot, legacy human-readable slugs are not
   // authenticated QR identities and must not create scan/referral telemetry.
-  if (process.env.RLG_ENVIRONMENT === "preview" && process.env.VERCEL_ENV !== "production") {
-    const destination = new URL("/miami", request.url);
+  if (passengerDiscoveryPreview(process.env.RLG_ENVIRONMENT, process.env.VERCEL_ENV)) {
+    const destination = new URL("/discover", request.url);
     const response = NextResponse.redirect(destination, 303);
     response.headers.set("Cache-Control", "no-store");
     response.headers.set("Referrer-Policy", "no-referrer");

@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import Image from "next/image";
+import DiscoveryFeedback from "./DiscoveryFeedback";
 import {
-  DISCOVERY_MOODS, discoverPlaces, surprisePlace,
+  DISCOVERY_MOODS, discoveryPool, surprisePlace,
   type DiscoveryCounty, type DiscoveryMood, type DiscoveryPlace,
 } from "@/lib/rlgRideDiscovery";
 
@@ -13,24 +14,54 @@ type Mood = DiscoveryMood | "all";
 const moodIcons: Record<DiscoveryMood,string> = {
   hungry: "🍽️", adventurous: "🎨", relaxing: "🌿",
   romantic: "💛", shopping: "🛍️", curious: "✨",
+  creative: "🎨", cultural: "🎵", beauty: "💆", nature: "🌿",
 };
 
-export default function RideDiscoveryExperience({ places }: { places: DiscoveryPlace[] }) {
+export default function RideDiscoveryExperience({ places, feedbackEnabled = false, surveyPreviewEnabled = false }: { places: DiscoveryPlace[]; feedbackEnabled?: boolean; surveyPreviewEnabled?: boolean }) {
+  const hasFounding = places.some((place) => place.foundingCollection && place.partnerApproved);
+  const [collection, setCollection] = useState<"all" | "founding">(hasFounding ? "founding" : "all");
+  const [page, setPage] = useState(0);
+  const surveyVisible = feedbackEnabled || surveyPreviewEnabled;
+  const [feedbackSlug, setFeedbackSlug] = useState("");
   const [county, setCounty] = useState<Area>("all");
+  const [city, setCity] = useState("");
   const [mood, setMood] = useState<Mood>("all");
   const [surpriseIndex, setSurpriseIndex] = useState<number | null>(null);
-  const matched = useMemo(() => discoverPlaces(places, { county, mood }), [places, county, mood]);
-  const surprise = surpriseIndex === null ? null : surprisePlace(matched, surpriseIndex);
+  const availableCities = useMemo(() => [...new Set(places
+    .filter((place) => (county === "all" || place.county === county) &&
+      (collection === "all" || (place.foundingCollection && place.partnerApproved)))
+    .map((place) => place.city))].sort((a, b) => a.localeCompare(b)), [places, county, collection]);
+  const eligible = useMemo(() => discoveryPool(places, { county, city, mood, collection }), [places, county, city, mood, collection]);
+  const matched = eligible.slice(page * 5, page * 5 + 5);
+  const feedbackPlace = eligible.find(place => place.slug === feedbackSlug);
+  const surprise = surpriseIndex === null ? null : surprisePlace(eligible, surpriseIndex);
+
+  function resetResults() {
+    setPage(0);
+    setSurpriseIndex(null);
+    setFeedbackSlug("");
+  }
+  function chooseCollection(next: "all" | "founding") {
+    setCollection(next);
+    setCity("");
+    resetResults();
+  }
 
   function chooseCounty(next: Area) {
     setCounty(next);
-    setSurpriseIndex(null);
+    setCity("");
+    resetResults();
+  }
+  function chooseCity(next: string) {
+    setCity(next);
+    resetResults();
   }
   function chooseMood(next: Mood) {
     setMood(next);
-    setSurpriseIndex(null);
+    resetResults();
   }
   function surpriseMe() {
+    setFeedbackSlug("");
     setSurpriseIndex((index) => index === null ? 0 : index + 1);
   }
 
@@ -38,25 +69,46 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
     <main className="min-h-screen bg-[#f6f4ee] text-slate-950">
       <div className="mx-auto max-w-3xl px-4 pb-20 pt-7 sm:px-6">
         <header className="mb-7 flex items-center justify-between gap-4">
-          <a href="/discover" className="text-sm font-black uppercase tracking-[0.19em] text-emerald-950">Rider Local Guide</a>
+          <a href="/discover" className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.12em] text-emerald-950"><Image src="/Rider-Local-Guide-Logo.png" alt="" width={40} height={40} className="rounded-xl object-contain"/>Rider Local Guide</a>
           <span className="rounded-full border border-emerald-900/15 bg-white/75 px-3 py-2 text-xs font-bold text-emerald-950">Miami-Dade + Broward</span>
         </header>
         <section className="rounded-[2rem] bg-emerald-950 px-6 py-9 text-white sm:px-9 sm:py-11">
           <p className="text-xs font-bold uppercase tracking-[0.24em] text-lime-200">Your ride-connected discovery companion</p>
           <h1 className="mt-4 max-w-xl text-4xl font-black leading-tight tracking-tight sm:text-5xl">Your ride.<br/>Your next discovery.</h1>
-          <p className="mt-4 max-w-lg text-base leading-7 text-emerald-50">A few interesting local places you might not have thought to explore. No download, account, or trip tracking needed.</p>
+          <p className="mt-4 max-w-lg text-base leading-7 text-emerald-50">Discover extraordinary local businesses you might otherwise never find. No download, account, or trip tracking needed.</p>
           <p className="mt-5 text-xs font-medium text-emerald-100">Free to browse · Independent discovery · Early South Florida pilot</p>
+          <div className="mt-4 flex flex-wrap gap-x-5">
+            <a href="/miami?view=all" className="inline-flex min-h-11 items-center text-sm font-bold text-emerald-100 underline underline-offset-4">Browse the full directory</a>
+            {surveyVisible && <a href="#passenger-feedback" className="inline-flex min-h-11 items-center text-sm font-bold text-emerald-100 underline underline-offset-4">Passenger survey</a>}
+          </div>
+        </section>
+
+        <section aria-labelledby="collection-heading" className="mt-9">
+          <h2 id="collection-heading" className="text-xl font-black">Choose your discovery</h2>
+          <div role="group" aria-label="Choose collection" className="mt-3 flex flex-wrap gap-2">
+            <button type="button" aria-pressed={collection === "founding"} onClick={() => chooseCollection("founding")} className={`min-h-11 rounded-full border px-4 py-2 text-sm font-bold ${collection === "founding" ? "bg-emerald-900 text-white border-emerald-900" : "bg-white border-slate-200"}`}>Founding businesses</button>
+            <button type="button" aria-pressed={collection === "all"} onClick={() => chooseCollection("all")} className={`min-h-11 rounded-full border px-4 py-2 text-sm font-bold ${collection === "all" ? "bg-emerald-900 text-white border-emerald-900" : "bg-white border-slate-200"}`}>All curated places</button>
+          </div>
+          {collection === "founding" && <p className="mt-2 text-sm text-slate-600">{hasFounding ? "A collection of currently approved founding businesses." : "The founding collection is awaiting independent review and approval. Browse all curated places in the meantime."}</p>}
         </section>
 
         <section aria-labelledby="area-heading" className="mt-9">
           <h2 id="area-heading" className="text-xl font-black">Where would you like to explore?</h2>
-          <p className="mt-1 text-sm text-slate-600">Select an area yourself. We never access your ride destination.</p>
+          <p className="mt-1 text-sm text-slate-600">Choose a county and, if you like, a city or service area near your next stop. We never access your ride destination.</p>
           <div role="group" aria-label="Choose county" className="mt-4 flex flex-wrap gap-2">
             {(["all","Miami-Dade","Broward"] as const).map((value) =>
               <button key={value} type="button" aria-pressed={county===value} onClick={()=>chooseCounty(value)}
                 className={`min-h-11 rounded-full border px-4 py-2 text-sm font-bold transition ${county===value ? "border-emerald-900 bg-emerald-900 text-white" : "border-slate-200 bg-white text-slate-800 hover:border-emerald-600"}`}>
                 {value==="all" ? "Both counties" : value}
               </button>)}
+          </div>
+          <div className="mt-4">
+            <label htmlFor="discovery-city" className="block text-sm font-bold text-slate-800">City or service area (optional)</label>
+            <select id="discovery-city" value={city} onChange={(event) => chooseCity(event.target.value)}
+              className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-emerald-700">
+              <option value="">All available areas</option>
+              {availableCities.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
           </div>
         </section>
 
@@ -80,7 +132,7 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
               <p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-800">Local discovery preview</p>
               <h2 id="discoveries-heading" className="mt-1 text-2xl font-black">A few places to explore</h2>
             </div>
-            <button type="button" disabled={matched.length===0} onClick={surpriseMe}
+            <button type="button" disabled={eligible.length===0} onClick={surpriseMe}
               className="min-h-11 rounded-full bg-amber-300 px-5 py-2 font-black text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-50">
               ✨ Surprise me
             </button>
@@ -89,12 +141,15 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
             <p className="text-xs font-black uppercase tracking-wide text-amber-900">Your surprise pick</p>
             <h3 className="mt-1 text-xl font-black">{surprise.name}</h3>
             <p className="mt-1 text-sm text-slate-700">{surprise.city} · {surprise.category}</p>
-            <a className="mt-3 inline-flex min-h-10 items-center font-bold text-emerald-900 underline underline-offset-4" href={`/go/${encodeURIComponent(surprise.slug)}`} target="_blank" rel="noopener noreferrer">Explore this place</a>
+            {surprise.whyDiscover && <p className="mt-2 text-sm text-slate-700">{surprise.whyDiscover}</p>}
+            <p className="mt-2 text-xs text-slate-600">{surprise.partnerApproved ? "Approved pilot participant" : "Independent public listing · Not a pilot partner"}</p>
+            <a className="mt-3 inline-flex min-h-10 items-center font-bold text-emerald-900 underline underline-offset-4" href={`/go/${encodeURIComponent(surprise.slug)}`} target="_blank" rel="noopener noreferrer" onClick={()=>surveyVisible && setFeedbackSlug(surprise.slug)}>Explore this place</a>
+            {surveyVisible && <a href="#passenger-feedback" onClick={()=>setFeedbackSlug(surprise.slug)} className="ml-4 inline-flex min-h-11 items-center text-sm font-semibold text-emerald-900 underline underline-offset-4">Share feedback</a>}
           </div> : null}
           {matched.length===0 ?
             <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-6">
               <p className="font-bold">No picks for that combination just yet.</p>
-              <p className="mt-2 text-sm text-slate-600">Try another mood or both counties; we're keeping this selection intentionally small.</p>
+              <p className="mt-2 text-sm text-slate-600">Try another mood, clear the city filter, or choose another county. We only show places that match your selections.</p>
             </div> :
             <div className="mt-5 grid gap-4">
               {matched.map((place) =>
@@ -105,20 +160,55 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
                   <div className="p-5">
                     <p className="text-xs font-bold text-emerald-800">{place.city} · {place.county}</p>
                     <h3 className="mt-2 text-xl font-black">{place.name}</h3>
-                    <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-700">{place.description}</p>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">{place.description}</p>
+                    {place.whyDiscover && <p className="mt-2 text-sm leading-6 text-slate-700"><span className="font-bold">Why discover it: </span>{place.whyDiscover}</p>}
+                    {place.businessStory && <p className="mt-2 text-sm leading-6 text-slate-700"><span className="font-bold">Business story: </span>{place.businessStory}</p>}
                     <p className="mt-2 text-xs text-slate-500">{place.partnerApproved ? "Approved pilot participant" : "Independent public listing · Not a pilot partner"}</p>
-                    <a href={`/go/${encodeURIComponent(place.slug)}`} target="_blank" rel="noopener noreferrer"
+                    <a href={`/go/${encodeURIComponent(place.slug)}`} target="_blank" rel="noopener noreferrer" onClick={()=>surveyVisible && setFeedbackSlug(place.slug)}
                        className="mt-4 inline-flex min-h-11 items-center rounded-full bg-emerald-950 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-900">
                       Explore this place ↗
                     </a>
+                    {surveyVisible && <a href="#passenger-feedback" onClick={()=>setFeedbackSlug(place.slug)} className="ml-3 inline-flex min-h-11 items-center text-sm font-semibold text-emerald-900 underline underline-offset-4">Share feedback</a>}
+
                   </div>
                 </article>)}
             </div>}
+          {eligible.length > 5 && <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-600" aria-live="polite">Showing {page * 5 + 1}–{Math.min(page * 5 + 5, eligible.length)} of {eligible.length} places</p>
+            <div className="flex gap-2">
+              <button type="button" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))} className="min-h-11 rounded-full border border-slate-300 bg-white px-4 text-sm font-bold disabled:opacity-50">Previous</button>
+              <button type="button" disabled={(page + 1) * 5 >= eligible.length} onClick={() => setPage((value) => value + 1)} className="min-h-11 rounded-full border border-slate-300 bg-white px-4 text-sm font-bold disabled:opacity-50">More places</button>
+            </div>
+          </div>}
         </section>
+        <section aria-labelledby="support-local-heading" className="mt-9 rounded-3xl border border-emerald-200 bg-emerald-50 p-6 sm:p-8">
+          <h2 id="support-local-heading" className="text-xl font-black text-emerald-950">Help us support local businesses.</h2>
+          <p className="mt-3 text-sm leading-6 text-slate-800">If you visit a business you discovered here, please let them know you found it through <strong>Rider Local Guide</strong>.</p>
+          <p className="mt-3 text-sm leading-6 text-slate-800">Your support helps us improve your discovery experience and give remarkable local businesses the visibility they deserve.</p>
+        </section>
+
+        {surveyVisible && <section id="passenger-feedback" aria-labelledby="passenger-feedback-heading" className="mt-9 scroll-mt-6 rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
+          <h2 id="passenger-feedback-heading" className="text-xl font-black">Passenger survey</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">Tell us about a place you discovered. Your feedback is optional.</p>
+          {!feedbackEnabled && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">Survey preview only. Responses are not collected in this environment.</p>}
+          <label htmlFor="feedback-business" className="mt-4 block text-sm font-bold">Which business did you explore?</label>
+          <select id="feedback-business" value={feedbackPlace?.slug ?? ""} onChange={event=>setFeedbackSlug(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+            <option value="">Choose a business</option>
+            {eligible.map(place=><option key={place.slug} value={place.slug}>{place.name}</option>)}
+          </select>
+          {feedbackPlace && <DiscoveryFeedback key={feedbackPlace.slug} businessSlug={feedbackPlace.slug} businessName={feedbackPlace.name} previewOnly={!feedbackEnabled}/>}
+        </section>}
+
         <footer className="mt-9 rounded-2xl bg-white p-5 text-sm leading-6 text-slate-600">
-          <p className="font-bold text-slate-900">About this early pilot</p>
-          <p className="mt-2">Listings are curated from publicly available sources, not necessarily paid partnerships or endorsements. Check a business's current details before visiting. An outbound click does not prove a purchase, and scanning a QR code does not earn a driver a reward.</p>
-          <a className="mt-3 inline-flex font-bold text-emerald-900 underline underline-offset-4" href="/miami">Browse the full local guide</a>
+          <p className="font-bold text-slate-900">Our mission</p>
+          <p className="mt-2">Connect curious riders with remarkable independent businesses and help local entrepreneurs thrive through meaningful discovery.</p>
+          <p className="mt-4 font-bold text-slate-900">About this early pilot</p>
+          <p className="mt-2">Listings are curated from publicly available sources, not necessarily paid partnerships or endorsements. Check a business&apos;s current details before visiting. An outbound click does not prove a purchase, and scanning a QR code does not earn a driver a reward.</p>
+          <nav aria-label="More about Rider Local Guide" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+            <a className="inline-flex min-h-11 items-center font-bold text-emerald-900 underline underline-offset-4" href="/miami?view=all">Browse the full local guide</a>
+            <a className="inline-flex min-h-11 items-center font-bold text-emerald-900 underline underline-offset-4" href="/driver-survey">Driver recruitment survey</a>
+            <a className="inline-flex min-h-11 items-center font-bold text-emerald-900 underline underline-offset-4" href="/business-pilot">For local businesses</a>
+          </nav>
         </footer>
       </div>
     </main>

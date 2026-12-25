@@ -17,7 +17,7 @@ export default function BusinessPilotPage() {
           </p>
 
           <h1 className="mt-4 text-4xl font-black tracking-tight text-slate-950">
-            Help passengers discover your local business
+            Exceptional businesses deserve exceptional visibility, regardless of their marketing budget.
           </h1>
 
           <p className="mt-4 text-base leading-7 text-slate-600">

@@ -3,6 +3,8 @@ import { miamiPublicCatalog } from "@/lib/miamiCatalog";
 import { issueOutboundProof } from "@/lib/rlgProof";
 import { PLACEMENT_COOKIE, revalidatePlacementProof, recordPlacementEvent } from "@/lib/rlgPlacementServer";
 import { placementEventKey } from "@/lib/rlgPlacement";
+import { approvedFoundingCandidates, foundingCollectionEnabled, isFoundingCandidate } from "@/lib/rlgFoundingCollection";
+import { getCurrentlyApprovedPilotSlugs } from "@/lib/rlgPublicationServer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +21,14 @@ export async function GET(
   { params }: { params: Promise<{ businessSlug: string }> }
 ) {
   const { businessSlug } = await params;
-  const listing = miamiPublicCatalog.find((business) => business.slug === businessSlug);
+  const publicListing = miamiPublicCatalog.find((business) => business.slug === businessSlug);
+  // Existing public listings stay available; never redirect to a newly
+  // proposed founding candidate without a fresh server-side approval check.
+  const candidate = !publicListing && isFoundingCandidate(businessSlug) &&
+    foundingCollectionEnabled(process.env.RLG_ENVIRONMENT, process.env.VERCEL_ENV)
+      ? approvedFoundingCandidates(await getCurrentlyApprovedPilotSlugs()).find((business) => business.slug === businessSlug)
+      : undefined;
+  const listing = publicListing ?? (candidate ? { ...candidate, pilotStatus: "participating" } : undefined);
   if (!listing) {
     return NextResponse.json({ error: "Unknown directory business." }, { status: 404 });
   }

@@ -5,25 +5,27 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 command -v docker >/dev/null || { echo "[E2E] Docker CLI missing" >&2; exit 2; }
-docker info >/dev/null 2>&1 || { echo "[E2E] Start Colima or Docker Desktop" >&2; exit 2; }
 command -v node >/dev/null || { echo "[E2E] Node.js missing" >&2; exit 2; }
 test -f .next/BUILD_ID || { echo "[E2E] Run npm run build first" >&2; exit 2; }
 for file in tests/db/rlg-pr10-local-fixture.sql \
   supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql \
   supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql \
   tests/http/rlg-local-postgrest-journey.mjs \
-  docs/qa/rlg-publication-latest-review-local-patch.sql; do
+  docs/qa/rlg-publication-latest-review-local-patch.sql \
+  docs/qa/rlg-discovery-feedback-local-patch.sql \
+  tests/db/rlg-local-postgrest-readback.sql; do
  test -f "$file" || { echo "[E2E] Missing $file" >&2; exit 2; }
 done
 
 # Require an actual local Docker Unix socket; reject remote daemons.
-if [[ "${DOCKER_HOST:-}" == tcp://* || "${DOCKER_HOST:-}" == ssh://* ]]; then
+if [[ -n "${DOCKER_HOST:-}" && "${DOCKER_HOST:-}" != unix://* ]]; then
  echo "[E2E] Remote Docker daemon refused" >&2; exit 2
 fi
 ENDPOINT="$(docker context inspect --format '{{ .Endpoints.docker.Host }}' 2>/dev/null || true)"
-if [[ -n "$ENDPOINT" && "$ENDPOINT" != unix://* ]]; then
+if [[ "$ENDPOINT" != unix://* ]]; then
  echo "[E2E] Non-local Docker endpoint refused" >&2; exit 2
 fi
+docker info >/dev/null 2>&1 || { echo "[E2E] Start Colima or Docker Desktop" >&2; exit 2; }
 # Prevent Next.js from auto-loading stored .env credentials into isolated QA.
 for dotenv in .env .env.local .env.production .env.production.local; do
  if [[ -e "$dotenv" ]]; then
@@ -89,6 +91,18 @@ apply tests/db/rlg-pr10-local-fixture.sql
 apply supabase/migrations/20261215160000_rlg_vehicle_placement_security.sql
 apply supabase/migrations/20261215171000_rlg_vehicle_placement_admin_qa.sql
 apply docs/qa/rlg-publication-latest-review-local-patch.sql
+apply docs/qa/rlg-discovery-feedback-local-patch.sql
+
+# Feedback is a separate QA-only table; anonymous clients and authenticated users cannot access it.
+FEEDBACK_GRANTS="$(docker exec "$PG" psql -X -v ON_ERROR_STOP=1 -U postgres -d rlg_pr10_qa -Atqc "
+select (select relrowsecurity from pg_class where oid='public.rlg_discovery_feedback_qa'::regclass)
+ and has_table_privilege('service_role','public.rlg_discovery_feedback_qa','INSERT')
+ and not has_table_privilege('service_role','public.rlg_discovery_feedback_qa','UPDATE')
+ and not has_table_privilege('anon','public.rlg_discovery_feedback_qa','INSERT')
+ and not has_table_privilege('authenticated','public.rlg_discovery_feedback_qa','SELECT')
+ and not has_table_privilege('anon','public.rlg_discovery_feedback_summary_qa','SELECT');")"
+[[ "$FEEDBACK_GRANTS" == "t" ]] || { echo "[E2E] FAIL feedback grants/RLS preflight" >&2; exit 1; }
+echo "[E2E] PASS separate QA feedback grants and RLS preflight"
 
 # Real SQL grants/RLS probe, not a source-text assertion. This deliberate
 # non-login role may read queue metadata but cannot see owner contact data,
@@ -205,6 +219,7 @@ OPERATOR_ASSERTION_KEY="$(node -e 'process.stdout.write(require("node:crypto").r
 # Only the Next server receives the ephemeral QA JWT; no keys are committed or printed.
 env -u VERCEL -u VERCEL_ENV \
  RLG_ENVIRONMENT=preview RLG_LOCAL_POSTGREST_QA=I_ACKNOWLEDGE_DISPOSABLE_LOCAL_QA \
+ RLG_LOCAL_APP_ORIGIN="http://127.0.0.1:$APP_PORT" \
  SUPABASE_URL="http://127.0.0.1:$API_PORT" SUPABASE_SERVICE_ROLE_KEY="$JWT" \
  RLG_LOCAL_POSTGREST_KEY="$JWT" RLG_PLACEMENT_QA_RUN_ID="$QA_RUN_ID" \
  RLG_PLACEMENT_SIGNING_KEY="$JWT_SECRET" \
@@ -227,5 +242,15 @@ RLG_LOCAL_APP_BASE="http://127.0.0.1:$APP_PORT" \
  RLG_LOCAL_INTERNAL_USER="$INTERNAL_USER" RLG_LOCAL_INTERNAL_PASS="$INTERNAL_PASS" \
  RLG_LOCAL_OPERATOR_ASSERTION_KEY="$OPERATOR_ASSERTION_KEY" \
  node tests/http/rlg-local-postgrest-journey.mjs || { echo "[E2E] Next server last messages:" >&2; tail -n 25 "$TMP/next.log" >&2; exit 1; }
+# A separate direct SQL connection, not the application or PostgREST, verifies
+# the actual persisted rows and terminal lifecycle before disposing of the DB.
+READBACK="$(docker exec -i "$PG" psql -X -v ON_ERROR_STOP=1 -v qa_run_id="$QA_RUN_ID" -U postgres -d rlg_pr10_qa -Atq < tests/db/rlg-local-postgrest-readback.sql)"
+printf '%s\n' "$READBACK" | sed 's/^/[E2E SQL] /'
+EXPECTED_READBACK="$(printf '%s\n' placement_events=PASS assignment_history=PASS revoked_placement=PASS operator_lifecycle_audit=PASS feedback_answers=PASS feedback_denominators=PASS no_public_feedback_access=PASS)"
+if [[ "$READBACK" != "$EXPECTED_READBACK" ]]; then
+ echo "[E2E] FAIL independent PostgreSQL readback" >&2
+ exit 1
+fi
+echo "[E2E] PASS independent PostgreSQL readback (7/7 assertions)"
 echo "[E2E] PASS disposable local positive-path QR integration"
 echo "[E2E] NOT VERIFIED: complete historical Supabase migrations, hosted auth/RLS, SSO HTTPS, real passengers"

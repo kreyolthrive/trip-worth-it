@@ -74,6 +74,10 @@ try{
  // Operations page is protected by the same real /internal HTTP boundary.
  const opsUrl=app+"/internal/pilot-operations";
  const feedbackReportUrl=app+"/internal/discovery-feedback";
+ const impactUrl=app+"/internal/merchant-impact?business="+encodeURIComponent(business);
+ const impactCsvUrl=app+"/internal/api/merchant-impact?business="+encodeURIComponent(business);
+ status(await fetch(impactUrl,{redirect:"manual"}),401,"anonymous merchant dashboard denied");
+ status(await fetch(impactCsvUrl,{redirect:"manual"}),401,"anonymous merchant export denied");
  status(await fetch(feedbackReportUrl,{redirect:"manual"}),401,"anonymous feedback report denied");
  const forbidden=await fetch(opsUrl,{redirect:"manual"});
  status(forbidden,401,"anonymous pilot operations denied");
@@ -439,6 +443,7 @@ try{
  assert(revokedHtml.includes("Independent public listing"),
    "public directory must remain useful when approval is withdrawn");
  console.log("[QA HTTP] PASS revoked merchant partner claim removed");
+ status(await fetch(impactCsvUrl,{redirect:"manual",headers:{Authorization:reviewCredentials}}),404,"withdrawn business impact export denied");
  const revokedRows=await rest("/rlg_public_verified_businesses?select=id&slug=eq."+business);
  assert.equal(revokedRows.length,0,"revoked business must disappear from service publication view");
  // Use a brand-new idempotency key: reusing the old cookie click would only
@@ -508,6 +513,21 @@ try{
  assert(reportHtml.includes("1 yes / 2 answered"),"report uses intent answered denominator");
  assert(!reportHtml.includes(token)&&!reportHtml.includes(jwt),"report contains no opaque token or JWT");
  console.log("[QA HTTP] PASS operator report displays independent persisted counts");
+ const impactPage=await fetch(impactUrl,{redirect:"manual",headers:{Authorization:reviewCredentials},cache:"no-store"});
+ status(impactPage,200,"authorized merchant impact page");
+ const impactHtml=(await impactPage.text()).replace(/<!--[^]*?-->/g,"");
+ assert(impactHtml.includes("Merchant discovery impact")&&impactHtml.includes("1 of 1 answered")&&impactHtml.includes("1 of 2 answered"),"individual merchant impact shows exact answered denominators");
+ const impactExport=await fetch(impactCsvUrl,{redirect:"manual",headers:{Authorization:reviewCredentials},cache:"no-store"});
+ status(impactExport,200,"approved merchant CSV report");
+ assert(impactExport.headers.get("content-type")?.includes("text/csv"));
+ assert(impactExport.headers.get("cache-control")?.includes("no-store"));
+ assert(impactExport.headers.get("content-disposition")?.includes("attachment"));
+ const csv=await impactExport.text();
+ assert(csv.includes("QA ONLY")&&csv.includes('"new_discovery","1","1"')&&csv.includes('"visit_or_contact_yes","1","2"'),"CSV contains complete persisted feedback and denominators");
+ assert(csv.includes('"Merchant-confirmed referrals","Not collected in this report"'));
+ assert(!csv.includes(token)&&!csv.includes(jwt)&&!csv.includes(runId),"CSV excludes QA secrets and identifiers");
+ status(await fetch(app+"/internal/api/merchant-impact?business=unknown-qa-business",{redirect:"manual",headers:{Authorization:reviewCredentials}}),404,"unapproved business CSV denied");
+ console.log("[QA HTTP] PASS merchant report and CSV evidence, access and privacy checks");
 
  await rpc("revoke",placementId,null);
  const stopped=await browser("/p/"+token);

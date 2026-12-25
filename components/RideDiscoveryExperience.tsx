@@ -136,7 +136,7 @@ export default function RideDiscoveryExperience({ places }: { places: DiscoveryP
           <p className="font-bold text-slate-900">Our mission</p>
           <p className="mt-2">Connect curious riders with remarkable independent businesses and help local entrepreneurs thrive through meaningful discovery.</p>
           <p className="mt-4 font-bold text-slate-900">About this early pilot</p>
-          <p className="mt-2">Listings are curated from publicly available sources, not necessarily paid partnerships or endorsements. Check a business's current details before visiting. An outbound click does not prove a purchase, and scanning a QR code does not earn a driver a reward.</p>
+          <p className="mt-2">Listings are curated from publicly available sources, not necessarily paid partnerships or endorsements. Check a business&apos;s current details before visiting. An outbound click does not prove a purchase, and scanning a QR code does not earn a driver a reward.</p>
           <a className="mt-3 inline-flex font-bold text-emerald-900 underline underline-offset-4" href="/miami">Browse the full local guide</a>
         </footer>
       </div>

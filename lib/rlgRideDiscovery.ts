@@ -5,6 +5,10 @@ export const DISCOVERY_MOODS = [
   { id: "romantic", label: "Romantic", emoji: "💛" },
   { id: "shopping", label: "Shopping", emoji: "🛍️" },
   { id: "curious", label: "Curious", emoji: "✨" },
+  { id: "creative", label: "Creative", emoji: "🎨" },
+  { id: "cultural", label: "Culture", emoji: "🎵" },
+  { id: "beauty", label: "Beauty & care", emoji: "💆" },
+  { id: "nature", label: "Nature", emoji: "🌿" },
 ] as const;
 
 export type DiscoveryMood = (typeof DISCOVERY_MOODS)[number]["id"];
@@ -19,18 +23,21 @@ export type DiscoveryPlace = {
   imageUrl: string | null;
   imageAlt: string;
   partnerApproved: boolean;
+  foundingCollection?: boolean;
+  whyDiscover?: string;
+  businessStory?: string;
 };
 
 const editorialMoods: Record<string, readonly DiscoveryMood[]> = {
   "sanguich-calle-ocho": ["hungry", "curious"],
   "maggies-favorite": ["hungry", "relaxing"],
   "calusa-coffee-roasters": ["hungry", "relaxing", "curious"],
-  "riverfront-gondola-tours": ["romantic", "adventurous", "relaxing"],
+  "riverfront-gondola-tours": ["romantic", "adventurous", "relaxing", "nature"],
   "south-florida-food-tour": ["hungry", "adventurous", "curious"],
   "chateau-bloom": ["romantic", "shopping"],
-  "coast-boutique": ["shopping", "curious"],
+  "coast-boutique": ["shopping", "curious", "creative"],
   "fixed-finery-permanent-jewelry": ["shopping", "romantic", "curious"],
-  "books-books-coral-gables": ["shopping", "relaxing", "curious"],
+  "books-books-coral-gables": ["shopping", "relaxing", "curious", "cultural"],
   "the-compere-touch": ["relaxing"],
   "leader-service": ["curious"],
   "broward-locksmith-inc": ["curious"],
@@ -38,30 +45,29 @@ const editorialMoods: Record<string, readonly DiscoveryMood[]> = {
 
 const moodCategories: Record<DiscoveryMood, readonly string[]> = {
   hungry: ["Food & Restaurants"],
-  adventurous: ["Events / Attractions"],
-  relaxing: ["Care & Recovery", "Food & Restaurants"],
-  romantic: ["Events / Attractions", "Shopping & Local Finds"],
-  shopping: ["Shopping & Local Finds"],
-  curious: ["Events / Attractions", "Shopping & Local Finds", "Food & Restaurants"],
+  adventurous: ["Events / Attractions", "Creative Experiences", "Nature & Adventure"],
+  relaxing: ["Care & Recovery", "Food & Restaurants", "Beauty & Self-Care", "Nature & Adventure"],
+  romantic: ["Events / Attractions", "Shopping & Local Finds", "Specialty Gifts", "Creative Experiences"],
+  shopping: ["Shopping & Local Finds", "Artisan & Boutique", "Specialty Gifts", "Books, Music & Culture"],
+  curious: ["Events / Attractions", "Shopping & Local Finds", "Food & Restaurants", "Creative Experiences", "Artisan & Boutique", "Books, Music & Culture", "Nature & Adventure"],
+  creative: ["Creative Experiences", "Artisan & Boutique"],
+  cultural: ["Books, Music & Culture"],
+  beauty: ["Beauty & Self-Care", "Beauty / Barber"],
+  nature: ["Nature & Adventure"],
 };
 
-/** Deterministic, non-paid editorial sorting. No location permission, user identity, or inferred trip data. */
-export function discoverPlaces(
-  places: readonly DiscoveryPlace[],
-  options: { county: DiscoveryCounty | "all"; mood: DiscoveryMood | "all"; city?: string; limit?: number }
-): DiscoveryPlace[] {
-  const requested = options.limit ?? 5;
-  const limit = Number.isFinite(requested) ? Math.max(0, Math.min(Math.floor(requested), 5)) : 5;
+type DiscoveryOptions = { county: DiscoveryCounty | "all"; mood: DiscoveryMood | "all"; city?: string; collection?: "all" | "founding"; limit?: number };
+
+/** Complete eligible pool, category-balanced and independent of payment or marketing budget. */
+export function discoveryPool(places: readonly DiscoveryPlace[], options: DiscoveryOptions): DiscoveryPlace[] {
   const filtered = places.filter((place) =>
+    (options.collection !== "founding" || (place.foundingCollection === true && place.partnerApproved)) &&
     (options.county === "all" || place.county === options.county) &&
     (!options.city || place.city === options.city) &&
     (options.mood === "all" ||
       (editorialMoods[place.slug]?.includes(options.mood) ??
         moodCategories[options.mood].includes(place.category)))
   );
-  // In the general discovery view, share the small result window across
-  // categories rather than filling it from the first category in catalog order.
-  if (options.mood !== "all") return filtered.slice(0, limit);
   const byCategory = new Map<string, DiscoveryPlace[]>();
   for (const place of filtered) {
     const group = byCategory.get(place.category) ?? [];
@@ -69,13 +75,19 @@ export function discoverPlaces(
     byCategory.set(place.category, group);
   }
   const balanced: DiscoveryPlace[] = [];
-  for (let round = 0; balanced.length < Math.min(limit, filtered.length); round++) {
+  for (let round = 0; balanced.length < filtered.length; round++) {
     for (const group of byCategory.values()) {
       if (group[round]) balanced.push(group[round]);
-      if (balanced.length >= limit) break;
     }
   }
   return balanced;
+}
+
+/** The visible first page stays capped; the full pool supports pagination and Surprise Me. */
+export function discoverPlaces(places: readonly DiscoveryPlace[], options: DiscoveryOptions): DiscoveryPlace[] {
+  const requested = options.limit ?? 5;
+  const limit = Number.isFinite(requested) ? Math.max(0, Math.min(Math.floor(requested), 5)) : 5;
+  return discoveryPool(places, options).slice(0, limit);
 }
 
 /** Rotate deterministically through the eligible area/mood pool on successive taps. */

@@ -11,7 +11,7 @@ describe("founding pilot campaign disclosures", () => {
     expect(source).not.toMatch(/\$5 thank-you|\$25 drawing/);
     expect(source).toContain("No guaranteed income or payouts");
     expect(source).toContain("not confirmed enrollment");
-    expect(source).toContain("not yet a paid program");
+    expect(source).toContain("early, unpaid evaluation pilot, not an earnings program");
   });
 
   it("does not automatically approve merchant applications", () => {

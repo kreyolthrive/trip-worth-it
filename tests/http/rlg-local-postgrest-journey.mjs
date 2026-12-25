@@ -73,6 +73,8 @@ try{
  console.log("[QA HTTP] PASS anonymous placement reads denied");
  // Operations page is protected by the same real /internal HTTP boundary.
  const opsUrl=app+"/internal/pilot-operations";
+ const feedbackReportUrl=app+"/internal/discovery-feedback";
+ status(await fetch(feedbackReportUrl,{redirect:"manual"}),401,"anonymous feedback report denied");
  const forbidden=await fetch(opsUrl,{redirect:"manual"});
  status(forbidden,401,"anonymous pilot operations denied");
  const wrong=await fetch(opsUrl,{redirect:"manual",headers:{
@@ -396,7 +398,11 @@ try{
  console.log("[QA HTTP] PASS verified outbound click persisted and deduplicated");
  status(await feedback(""),403,"feedback without QR proof rejected");
  status(await feedback(cookie,{businessSlug:"foxy-studio",novelty:"new",intent:null}),404,"unapproved founding feedback denied");
- status(await feedback(cookie),201,"feedback stored separately");
+ const simultaneousFeedback=await Promise.all([feedback(cookie),feedback(cookie)]);
+ assert.deepEqual(simultaneousFeedback.map(res=>res.status).sort(),[200,201],"concurrent identical feedback submits exactly once");
+ const concurrentResults=await Promise.all(simultaneousFeedback.map(res=>res.json()));
+ assert.deepEqual(concurrentResults.map(result=>result.result).sort(),["already_recorded","recorded"]);
+ console.log("[QA HTTP] PASS concurrent feedback stored exactly once");
  const duplicateFeedback=await feedback(cookie,{businessSlug:business,novelty:"not_this_time",intent:"no"});
  status(duplicateFeedback,200,"feedback retry idempotent");
  assert.equal((await duplicateFeedback.json()).result,"already_recorded");
@@ -482,6 +488,14 @@ try{
  const summary=await rest("/rlg_discovery_feedback_summary_qa?test_run_id=eq."+encodeURIComponent(runId));
  assert.equal(summary.length,1);assert.equal(summary[0].responses,2);assert.equal(summary[0].novelty_answered,1);assert.equal(summary[0].new_business,1);assert.equal(summary[0].intent_answered,2);assert.equal(summary[0].intent_yes,1);assert.equal(summary[0].intent_maybe,1);
  console.log("[QA HTTP] PASS independent feedback denominators and aggregate database readback");
+ const feedbackReport=await fetch(feedbackReportUrl,{redirect:"manual",headers:{Authorization:reviewCredentials},cache:"no-store"});
+ status(feedbackReport,200,"authorized feedback report");
+ const reportHtml=(await feedbackReport.text()).replace(/<!--[^]*?-->/g,"");
+ assert(reportHtml.includes("Recorded feedback submissions: 2"),"report displays persisted response count");
+ assert(reportHtml.includes("1 new / 1 answered"),"report uses novelty answered denominator");
+ assert(reportHtml.includes("1 yes / 2 answered"),"report uses intent answered denominator");
+ assert(!reportHtml.includes(token)&&!reportHtml.includes(jwt),"report contains no opaque token or JWT");
+ console.log("[QA HTTP] PASS operator report displays independent persisted counts");
 
  await rpc("revoke",placementId,null);
  const stopped=await browser("/p/"+token);

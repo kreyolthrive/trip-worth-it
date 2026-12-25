@@ -92,6 +92,17 @@ try{
  assert(!emptyOpsHtml.includes("Local QA Reviewer"),"owner contact must not render");
  console.log("[QA HTTP] PASS initial restricted operations workspace");
 
+ const passengerEntry=await browser("/miami");
+ status(passengerEntry,307,"plain Miami route redirects to discovery");
+ redirectTo(passengerEntry,"/discover");
+ const legacyEntry=await browser("/d/legacy-driver?driver=forged");
+ status(legacyEntry,303,"legacy preview QR navigates to discovery without attribution");
+ redirectTo(legacyEntry,"/discover");
+ assert.equal(legacyEntry.headers.get("set-cookie"),null);
+ assert.equal(await events().then(rows=>rows.length),0,"navigation alone does not generate verified placement events");
+ const explicitDirectory=await browser("/miami?view=all");
+ status(explicitDirectory,200,"explicit full directory remains available");
+ assert((await explicitDirectory.text()).includes("Browse by Category"));
  const missing=await browser("/p/invalid-qr-token");
  status(missing,404,"invalid QR rejected");
  const unknown=await browser("/go/__not-a-real-listing__");
@@ -372,6 +383,7 @@ try{
  const discoveryHtml=await discovery.text();
  assert(discoveryHtml.includes("Discover extraordinary local businesses you might otherwise never find."),"passenger promise on QR landing");
  assert(discoveryHtml.includes("/go/"+business),"approved QA listing has an outbound link in general discovery");
+ assert(discoveryHtml.includes("/miami?view=all"),"discovery links directly to full directory without redirect loop");
  assert(discoveryHtml.includes("Approved pilot participant"),"current approval status visible in discovery");
  assert(!discoveryHtml.includes("Foxy Studio"),"unapproved founding candidate must not reach passenger HTML");
  const unapprovedFoundingAction=await browser("/go/foxy-studio",cookie);

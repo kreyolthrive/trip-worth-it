@@ -67,7 +67,7 @@ export default function RideDiscoveryExperience({ places, feedbackEnabled = fals
     <main className="min-h-screen bg-[#f6f4ee] text-slate-950">
       <div className="mx-auto max-w-3xl px-4 pb-20 pt-7 sm:px-6">
         <header className="mb-7 flex items-center justify-between gap-4">
-          <a href="/discover" className="text-sm font-black uppercase tracking-[0.19em] text-emerald-950">Rider Local Guide</a>
+          <a href="/discover" className="flex items-center gap-2 text-sm font-black uppercase tracking-[0.12em] text-emerald-950"><Image src="/Rider-Local-Guide-Logo.png" alt="" width={40} height={40} className="rounded-xl object-contain"/>Rider Local Guide</a>
           <span className="rounded-full border border-emerald-900/15 bg-white/75 px-3 py-2 text-xs font-bold text-emerald-950">Miami-Dade + Broward</span>
         </header>
         <section className="rounded-[2rem] bg-emerald-950 px-6 py-9 text-white sm:px-9 sm:py-11">
@@ -75,6 +75,7 @@ export default function RideDiscoveryExperience({ places, feedbackEnabled = fals
           <h1 className="mt-4 max-w-xl text-4xl font-black leading-tight tracking-tight sm:text-5xl">Your ride.<br/>Your next discovery.</h1>
           <p className="mt-4 max-w-lg text-base leading-7 text-emerald-50">Discover extraordinary local businesses you might otherwise never find. No download, account, or trip tracking needed.</p>
           <p className="mt-5 text-xs font-medium text-emerald-100">Free to browse · Independent discovery · Early South Florida pilot</p>
+          <a href="/miami?view=all" className="mt-4 inline-flex min-h-11 items-center text-sm font-bold text-emerald-100 underline underline-offset-4">Browse the full directory</a>
         </section>
 
         <section aria-labelledby="collection-heading" className="mt-9">
@@ -180,7 +181,7 @@ export default function RideDiscoveryExperience({ places, feedbackEnabled = fals
           <p className="mt-2">Connect curious riders with remarkable independent businesses and help local entrepreneurs thrive through meaningful discovery.</p>
           <p className="mt-4 font-bold text-slate-900">About this early pilot</p>
           <p className="mt-2">Listings are curated from publicly available sources, not necessarily paid partnerships or endorsements. Check a business&apos;s current details before visiting. An outbound click does not prove a purchase, and scanning a QR code does not earn a driver a reward.</p>
-          <a className="mt-3 inline-flex font-bold text-emerald-900 underline underline-offset-4" href="/miami">Browse the full local guide</a>
+          <a className="mt-3 inline-flex font-bold text-emerald-900 underline underline-offset-4" href="/miami?view=all">Browse the full local guide</a>
         </footer>
       </div>
     </main>

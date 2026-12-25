@@ -10,6 +10,8 @@ import LocalDiscoveryTracker from "@/components/LocalDiscoveryTracker";
 import PilotClickTracker from "@/components/PilotClickTracker";
 import PilotPageTracker from "@/components/PilotPageTracker";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { passengerDiscoveryPreview, shouldRedirectMiamiToDiscover } from "@/lib/rlgPassengerEntry";
 import Image from "next/image";
 import { Suspense, type ReactNode } from "react";
 import MobileHeroBackground from "@/components/MobileHeroBackground";
@@ -570,8 +572,10 @@ function ListingCard({
   );
 }
 
-export default async function MiamiPage({ searchParams }: { searchParams: Promise<{view?: string}> }) {
+export default async function MiamiPage({ searchParams }: { searchParams: Promise<{view?: string | string[]}> }) {
   const { view } = await searchParams;
+  const discoveryPreview = passengerDiscoveryPreview(process.env.RLG_ENVIRONMENT, process.env.VERCEL_ENV);
+  if (shouldRedirectMiamiToDiscover(view, process.env.RLG_ENVIRONMENT, process.env.VERCEL_ENV)) redirect("/discover");
   const approvedPilotSlugs = await getCurrentlyApprovedPilotSlugs();
   const fullDirectory = view === "all";
   const listingSections = fullDirectory ? allListingSections : curatedListingSections;
@@ -669,7 +673,7 @@ export default async function MiamiPage({ searchParams }: { searchParams: Promis
       <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
           <p className="text-sm font-semibold text-slate-700">{fullDirectory ? "Viewing all real, independent directory listings across both counties." : "A selective preview: a few useful places in each category, not a crowded catalog."}</p>
-          <DirectoryViewLink fullDirectory={fullDirectory} className="inline-flex rounded-full bg-slate-950 px-4 py-2 text-xs font-black text-white hover:bg-slate-800">{fullDirectory ? "Back to curated picks" : "Explore the full directory"}</DirectoryViewLink>
+          <DirectoryViewLink fullDirectory={fullDirectory} className="inline-flex rounded-full bg-slate-950 px-4 py-2 text-xs font-black text-white hover:bg-slate-800">{fullDirectory ? (discoveryPreview ? "Back to passenger discovery" : "Back to curated picks") : "Explore the full directory"}</DirectoryViewLink>
         </div>
       </div>
 

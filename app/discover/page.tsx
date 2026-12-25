@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { discoveryFeedbackConfig } from "@/lib/rlgDiscoveryFeedbackServer";
 import { PLACEMENT_COOKIE } from "@/lib/rlgPlacementServer";
+import { passengerDiscoveryPreview } from "@/lib/rlgPassengerEntry";
 import { approvedFoundingCandidates, foundingCollectionEnabled, toFoundingDiscoveryPlace } from "@/lib/rlgFoundingCollection";
 import type { DiscoveryPlace } from "@/lib/rlgRideDiscovery";
 
@@ -42,5 +43,5 @@ export default async function DiscoverPage() {
   const bySlug = new Map(picks.map((place) => [place.slug, place]));
   for (const place of founding) bySlug.set(place.slug, { ...bySlug.get(place.slug), ...place });
   const feedbackEnabled = !!discoveryFeedbackConfig() && (await cookies()).has(PLACEMENT_COOKIE);
-  return <RideDiscoveryExperience places={[...bySlug.values()]} feedbackEnabled={feedbackEnabled} />;
+  return <RideDiscoveryExperience places={[...bySlug.values()]} feedbackEnabled={feedbackEnabled} surveyPreviewEnabled={passengerDiscoveryPreview(process.env.RLG_ENVIRONMENT, process.env.VERCEL_ENV)} />;
 }

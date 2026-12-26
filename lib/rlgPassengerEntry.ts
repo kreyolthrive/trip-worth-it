@@ -5,7 +5,20 @@ export function passengerDiscoveryPreview(rlgEnvironment: string | undefined, ve
   return vercelEnvironment === "preview" || (vercelEnvironment === undefined && rlgEnvironment === "preview");
 }
 
-/** The explicit full-directory route is not redirected, preventing a loop. */
-export function shouldRedirectMiamiToDiscover(view: string | string[] | undefined, rlgEnvironment: string | undefined, vercelEnvironment: string | undefined): boolean {
-  return passengerDiscoveryPreview(rlgEnvironment, vercelEnvironment) && view !== "all";
+/**
+ * Public browsing navigation is independent of pilot authorization.
+ * Retain the legacy driver-slug directory journey outside Preview until it
+ * can be retired separately. A slug is never an authoritative assignment.
+ * The explicit full-directory route is not redirected, preventing a loop.
+ */
+export function shouldRedirectMiamiToDiscover(
+  view: string | string[] | undefined,
+  rlgEnvironment: string | undefined,
+  vercelEnvironment: string | undefined,
+  legacyDriver?: string | string[],
+): boolean {
+  if (view === "all") return false;
+  if (passengerDiscoveryPreview(rlgEnvironment, vercelEnvironment)) return true;
+  const hasLegacyDriver = typeof legacyDriver === "string" && /^[a-z0-9][a-z0-9-]{0,79}$/i.test(legacyDriver);
+  return !hasLegacyDriver;
 }

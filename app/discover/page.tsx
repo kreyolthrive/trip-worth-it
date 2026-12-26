@@ -21,7 +21,9 @@ export const metadata: Metadata = {
 export default async function DiscoverPage() {
   // A catalog entry is not evidence of a paid placement or merchant agreement.
   // Only the server-side publication review is authorized to label a participant.
-  const approved = await getCurrentlyApprovedPilotSlugs();
+  const foundingEnabled = foundingCollectionEnabled(process.env.RLG_ENVIRONMENT, process.env.VERCEL_ENV);
+  // Public browsing is credential-free and never implies pilot participation.
+  const approved = foundingEnabled ? await getCurrentlyApprovedPilotSlugs() : new Set<string>();
   const picks: DiscoveryPlace[] = getCuratedCatalog()
     .filter((place) => place.directoryRole !== "landmark")
     .filter((place) => place.serviceReach !== "statewide")
@@ -39,7 +41,7 @@ export default async function DiscoverPage() {
 
   // Only insert current approved candidates, and keep new founding content
   // restricted to the isolated preview until pilot release authorization.
-  const founding = foundingCollectionEnabled(process.env.RLG_ENVIRONMENT, process.env.VERCEL_ENV)
+  const founding = foundingEnabled
     ? approvedFoundingCandidates(approved).map(toFoundingDiscoveryPlace) : [];
   const bySlug = new Map(picks.map((place) => [place.slug, place]));
   for (const place of founding) bySlug.set(place.slug, { ...bySlug.get(place.slug), ...place });

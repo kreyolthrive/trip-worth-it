@@ -204,19 +204,70 @@ export default function RideDiscoveryExperience({ places, feedbackEnabled = fals
             initialBusinessSlug={feedbackPlace?.slug ?? ""} previewOnly={!feedbackEnabled}/>
         </section>}
 
+        <section id="our-story" aria-labelledby="our-story-heading" className="mt-9 scroll-mt-6 overflow-hidden rounded-[1.75rem] border border-[#00666d]/15 bg-white shadow-[0_12px_40px_-28px_#003f47]">
+          <div className="bg-[#004d52] px-6 py-9 text-white sm:px-10 sm:py-12">
+            <h2 id="our-story-heading" className="font-serif text-3xl font-semibold tracking-tight text-[#ffd166] sm:text-4xl">Our founding charter</h2>
+            <p className="mt-4 max-w-[22ch] font-serif text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">Excellence deserves visibility.</p>
+            <p className="mt-5 max-w-2xl text-base leading-relaxed text-[#f4fbf7] sm:text-lg">Behind remarkable independent businesses are people with extraordinary stories. They see more than money: they see a purpose, a craft and an opportunity to serve. Many devote their time and resources to exceptional experiences but cannot afford thousands of dollars in advertising. Their lack of visibility is not a reflection of their talent.</p>
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#f4fbf7] sm:text-lg">We created Rider Local Guide to champion those businesses. The quality of their work should matter more than the size of their advertising budget. We defend excellence, authenticity, fair opportunity and transparent discovery.</p>
+          </div>
+          <div className="px-6 py-8 sm:px-10 sm:py-10">
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div className="min-w-0 sm:col-span-2">
+                <h3 className="text-lg font-bold text-[#004d52]">Our purpose</h3>
+                <p className="mt-2 text-lg leading-relaxed">Give remarkable independent businesses the recognition they deserve.</p>
+              </div>
+              <div className="min-w-0 border-t border-[#00666d]/15 pt-5">
+                <h3 className="text-lg font-bold text-[#004d52]">Our mission</h3>
+                <p className="mt-2 text-sm leading-7 text-slate-700 sm:text-base">Champion entrepreneurs who build with passion, compassion and purpose by connecting them with people who appreciate exceptional quality, authentic experiences and meaningful service.</p>
+              </div>
+              <div className="min-w-0 border-t border-[#00666d]/15 pt-5">
+                <h3 className="text-lg font-bold text-[#004d52]">Our vision</h3>
+                <p className="mt-2 text-sm leading-7 text-slate-700 sm:text-base">Build a nationwide discovery platform where the quality of a business matters more than the size of its marketing budget.</p>
+              </div>
+            </div>
+
+            <h3 className="mt-9 font-serif text-2xl font-semibold tracking-tight text-[#123840] sm:text-3xl">What we stand for</h3>
+            <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+              {[
+                ["Excellence", "Champion exceptional quality, regardless of business size."],
+                ["Authenticity", "Celebrate real entrepreneurs and their stories."],
+                ["Compassion", "Recognize businesses that genuinely care about the people they serve."],
+                ["Fair opportunity", "Never require payment to qualify for organic discovery."],
+                ["Integrity", "Protect the independence and credibility of our recommendations."],
+                ["Community", "Help local entrepreneurs thrive together."],
+                ["Sustainability", "Generate revenue by empowering businesses, not exploiting their need for visibility."],
+              ].map(([value, description]) => (
+                <div key={value} className="min-w-0 rounded-xl border border-[#00666d]/15 bg-[#faf7f0] p-4">
+                  <dt className="font-bold text-[#004d52]">{value}</dt>
+                  <dd className="mt-1 text-sm leading-6 text-slate-700">{description}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <div className="mt-8 rounded-2xl border border-[#d9b65e]/60 bg-[#fff5dc] p-6 sm:p-8">
+              <h3 className="text-sm font-bold text-[#795414]">Our non-negotiable pledge</h3>
+              <blockquote className="mt-2 border-l-4 border-[#d9b65e] pl-4 font-serif text-2xl font-semibold leading-tight tracking-tight text-[#123840] sm:text-4xl">Visibility should be earned, not bought.</blockquote>
+              <p className="mt-4 text-sm leading-7 text-[#123840] sm:text-base">No subscription, advertising budget or commercial relationship should compromise our business selection criteria or influence organic recommendations. Qualified independent businesses can be considered for free discovery; any future paid tools must create additional value, not purchase organic visibility.</p>
+            </div>
+
+            <div className="mt-8 max-w-2xl">
+              <h3 className="font-serif text-2xl font-semibold tracking-tight text-[#123840] sm:text-3xl">The ride is only the beginning.</h3>
+              <p className="mt-3 text-sm leading-7 text-slate-700 sm:text-base">We are preparing to begin in South Florida, connecting curious riders with remarkable local entrepreneurs. Our ambition is to bring meaningful discovery beyond the car, into neighborhoods, community spaces and eventually communities across the country.</p>
+              <p className="mt-3 text-lg font-bold text-[#004d52]">We don&apos;t just help people discover businesses. We help remarkable businesses be discovered.</p>
+              <p className="mt-4 text-sm leading-7 text-slate-700 sm:text-base">Explore their stories. Experience their services. Support their dreams. If you visit a business you discovered here, let them know Rider Local Guide brought you there.</p>
+              <p className="mt-4 font-serif text-2xl font-semibold text-[#004d52]">Discover local. Support independent.</p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <a href="#mood-heading" className="inline-flex min-h-11 items-center rounded-full bg-[#00575c] px-5 py-2 text-sm font-bold text-white hover:bg-[#003f47] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00666d]">Explore local businesses</a>
+                <a href="/nominate" className="inline-flex min-h-11 items-center rounded-full border border-[#00666d]/35 px-5 py-2 text-sm font-bold text-[#004d52] hover:bg-[#edf5ee] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#00666d]">Nominate a remarkable business</a>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <footer className="mt-8 rounded-2xl border border-[#00666d]/10 bg-white p-5 text-sm leading-6 text-slate-600 sm:p-8">
-          <p className="font-bold text-slate-900">Our mission</p>
-          <p className="mt-2">Connect curious riders with remarkable independent businesses and help local entrepreneurs thrive through meaningful discovery.</p>
-          <p className="mt-4 font-bold text-slate-900">About our founding pilot</p>
+          <p className="font-bold text-slate-900">About our founding pilot</p>
           <p className="mt-2">Independent public listings are not endorsements or evidence of a pilot partnership. Check a business&apos;s current details before visiting. An outbound click does not prove a purchase, and scanning a QR code does not earn a driver a reward.</p>
-          <section id="our-story" className="mt-5 scroll-mt-6 rounded-2xl border border-emerald-900/10 bg-white p-5">
-            <h2 className="text-xl font-black text-emerald-950">Excellence deserves visibility.</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-700">Behind remarkable independent businesses are people with extraordinary stories. They see more than money: they see a purpose, a craft and an opportunity to serve. Many devote their time and resources to exceptional experiences but cannot afford thousands of dollars in advertising. Their lack of visibility is not a reflection of their talent.</p>
-            <p className="mt-2 text-sm leading-6 text-slate-700">We created Rider Local Guide to champion those businesses. The quality of their work should matter more than the size of their advertising budget. We defend excellence, authenticity, fair opportunity and transparent discovery.</p>
-            <p className="mt-2 text-sm leading-6 font-bold text-emerald-950">Discover local. Support independent.</p>
-            <p className="mt-2 text-sm leading-6 text-slate-700">Explore their stories. Experience their services. Support their dreams. If you visit a business you discovered here, let them know Rider Local Guide brought you there.</p>
-            <a href="/nominate" className="mt-3 inline-flex min-h-11 items-center font-bold text-emerald-900 underline">Nominate a remarkable business</a>
-          </section>
           <nav aria-label="More about Rider Local Guide" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
             <a className="inline-flex min-h-11 items-center font-bold text-emerald-900 underline underline-offset-4" href="/miami?view=all">Browse the full local guide</a>
             <a className="inline-flex min-h-11 items-center font-bold text-emerald-900 underline underline-offset-4" href="/driver-survey">Driver recruitment survey</a>

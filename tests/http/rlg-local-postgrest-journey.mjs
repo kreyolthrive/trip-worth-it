@@ -445,8 +445,8 @@ try{
  // Ignore embedded scripts so the promise must appear in rendered markup.
  const landingMarkup=discoveryHtml.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"");
  assert(landingMarkup.includes("Great businesses deserve to be discovered."),"mission headline on QR landing");
- assert(landingMarkup.includes("We champion their work, regardless of their marketing budget."),"independent entrepreneur promise on QR landing");
- assert(landingMarkup.includes("Discover extraordinary places you might otherwise never find."),"passenger promise on QR landing");
+ assert(landingMarkup.includes("The quality of their work should matter more than the size of their advertising budget."),"independent entrepreneur promise on QR landing");
+ assert(landingMarkup.includes("Discover hidden gems, experience their craft, and support independent businesses."),"passenger promise on QR landing");
  assert(discoveryHtml.includes("/go/"+business),"approved QA listing has an outbound link in general discovery");
  assert(discoveryHtml.includes("/miami?view=all"),"discovery links directly to full directory without redirect loop");
  assert(discoveryHtml.includes("Approved pilot participant"),"current approval status visible in discovery");
